@@ -1,4 +1,4 @@
-# Flight 15 · Ship 42
+# Starship Flight 15
 
 The second edition follows an orbital ship back to Starbase through a flip, burn and tower catch. The film runs 33 seconds at 3840 × 2160 and 60 fps.
 
