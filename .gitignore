@@ -1,0 +1,6 @@
+Flight
+*.app/
+sound.wav
+*.mp4
+.venv/
+.DS_Store
