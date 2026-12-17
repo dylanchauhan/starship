@@ -1,47 +1,44 @@
-# Ship 42 · Flight 15
+# Flight 15 · Ship 42
 
-A 33-second cinematic reconstruction of the November 14, 2026 catch at Starbase. Built for Apple silicon with C++, Metal, AppKit and AVFoundation. All meshes, materials, camera moves and sounds are generated locally. The replay and film share a scene and timeline.
+The second edition follows an orbital ship back to Starbase through a flip, burn and tower catch. The film runs 33 seconds at 3840 × 2160 and 60 fps.
 
-![Descent, landing burn and catch](frames.jpg)
+![Flight 15 camera sequence](frames.jpg)
 
-## Run the replay
+## Watch and explore
 
-On a Mac with Xcode Command Line Tools, Python 3 and Metal, run these commands from the repository root.
+On an Apple silicon Mac with Python 3, Xcode Command Line Tools and Blender 5.3 installed in Applications, run the commands below from the repository root. The Cycles export generates the Blender file and lighting views. A prebuilt app can run independently.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install numpy imageio-ffmpeg
 python3 sound.py
+bash build.sh
+EXPORT_SCENE=1 ./Flight
+/Applications/Blender.app/Contents/MacOS/Blender -b -P cycles.py
 bash package.sh
-open "Flight 15.app"
+open "Flight 15 II.app"
 ```
 
-| Control | Action |
+| Key | Camera |
 | --- | --- |
-| Space | Pause or resume |
-| Left / right arrow | Seek by one second |
-| F | Switch between free flight and the film cameras |
-| Drag | Look around |
-| W / S, A / D | Fly forward or back, strafe left or right |
-| E / Q | Rise or descend |
-| Shift | Fly faster |
-| Scroll | Dolly along view direction |
-| T | Follow the ship's translation while keeping independent camera control |
-| R | Restart the edited sequence |
-| M | Mute or unmute |
-| Escape | Quit |
+| 1 | Edited sequence |
+| 2 | Orbit Ship 42. Drag to rotate and scroll to change distance |
+| 3 | Upper tower lookout at 141.65 m |
+| 4 | Ride the moving south catch arm at 128.66 m |
+| F | Switch free flight on or return to the edited cameras |
+| W, A, S, D and E, Q | Move horizontally and vertically in free flight. Hold Shift for speed |
+| T | Follow the ship in free flight |
+| H | Hide or show the instrument panel |
+| Space, left and right arrows | Pause or seek by one second |
+| R, M, Escape | Restart, mute or close |
 
-Pause near 24 seconds, drag to aim at a catch pin, then use W and S to inspect the arm. The sequence loops automatically.
+The tower views follow the vehicle. Drag to offset the view and scroll to zoom. To start with the catch, pause, seek to T+22:32:30 and press 4, then resume. Press 3 to see the approach from above.
 
-## Export
+## Production
 
-After the build steps above, run `bash render.sh` in the same environment. This writes Flight15.mp4 with 1,980 frames at 3840 × 2160, 60 fps, HEVC and stereo AAC. The encoder requires VideoToolbox. The raw renderer also accepts width, start time, frame count and an optional time step in seconds. It writes BGRA frames to stdout.
+The [SpaceX Flight 15 timeline](https://www.spacex.com/launches/starship-flight-15) lists landing burn start at T+22:32:16 and shutdown and catch at T+22:32:34. The edit begins six seconds before ignition. The three vehicle and tower references and the two broadcast screenshots guided the design. The readouts are estimates. Speed follows the modeled center trajectory, altitude follows a nominal engine datum and G-force approximates vertical support and deceleration. No flight telemetry or webcast sound is embedded.
 
-## Scene notes
+Open Ship42.blend for the editable Cycles animation. Its 1,980 frames have an animated camera, catch arms, tile courses, steel materials and three emissive engine proxies. The standalone Blender scene uses its own world and terrain materials. For an offline beauty render, raise samples as needed in Cycles and use Render Animation with a new output path.
 
-The three supplied reference stills guided the proportions, tower placement, dark heat shield and overcast coastal light. The [flight timeline](https://marsprogress.com/starship/flight-15/) provides mission context. No reference photography or webcast sound is embedded.
-
-The edit starts in horizontal descent, with ignition at 9.15 seconds, flip recovery around 15 seconds, arm closure from 20 seconds, pin contact at 24 seconds and a closing aerial view at 28 seconds. The trajectory, dimensions, environment and camera paths are estimates. Motion follows a scripted curve in meters. The app permits camera control and replay, with no flight dynamics solver or live vehicle controls.
-
-The renderer uses procedural tile shading, an approximate steel environment reflection, layered atmospheric noise, screen-space occlusion, motion blur and an analytic plume. The landscape is illustrative. Audio is synthesized from filtered noise, low-frequency transients and damped resonances. This is an independent visualization with visible computer-generated elements.
+Run `bash render.sh` for the hybrid movie. It uses 13 Cycles camera renders reprojected onto the moving mesh in Metal. The close tower view uses a 4K lighting image and the others use 1536 × 864 images. The movie renders geometry at 4K on every frame. The Metal pass handles clouds, animated exhaust, atmospheric effects and gauges. Interactive viewpoints use real-time shading to avoid stretching camera projections. The movie and replay use the generated stereo mix. Geometry, coastal terrain, material response, engine effects and kinematics are approximate. Lighting can shift between projection views.

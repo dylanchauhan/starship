@@ -282,10 +282,13 @@ float base(float t) {
 V freePos;
 float yaw, pitch;
 bool fly = false;
+int viewpoint=0;
+float rangeM=77,azimuth=-1.9,elevation=.18,zoom=1;
+bool scripted=false;
 Uniform frame(float t, float aspect) {
   float q = fmax(0, 24 - t),
-        angle = 1.48 * (1 - smooth(9, 14.6, t)) - .085 * smooth(13, 14.6, t) * (1 - smooth(14.6, 18, t));
-  float j = smooth(9.1, 9.5, t) * (1 - smooth(23.94, 24.3, t));
+        angle = 1.48 * (1 - smooth(6, 12.6, t)) - .085 * smooth(11, 12.6, t) * (1 - smooth(12.6, 16, t));
+  float j = smooth(6.0, 6.4, t) * (1 - smooth(23.94, 24.3, t));
   float shake = j * .009 * sin(t * 106) + .07 * expf(-4 * fabsf(t - 24)) * sin(22 * t);
   V a = Z * cosf(angle) + X * sinf(angle),
     c = Z * (base(t) + 25 + shake) + X * (68 * (1 - smooth(11, 23, t))) + Y * shake;
@@ -295,14 +298,14 @@ Uniform frame(float t, float aspect) {
     eye = c + V{48, -237, -132} + Y * (t * 22);
     fov = 14;
     aim += X * (t - 2) * 2.8f + Z * (t - 2) * 2.f;
-  } else if (t < 9.8) {
+  } else if (t < 7.8) {
     eye = c + V{-34, -49, -24} + X * ((t - 5) * 10);
     aim += a * (8 - (t - 5) * 4);
     fov = 25;
   } else if (t < 15.6) {
-    eye = c + V{83, -172, -54} + Y * (t - 10) * 7;
-    fov = 29;
-    aim -= 7 * a;
+    eye = c + V{94, 160, -54} + - Y * (t - 10) * 6;
+    fov = 32;
+    aim -= 8 * a;
   } else if (t < 20) {
     eye = V{121, -270, 4};
     aim -= Z * (t - 15.6f) * 4;
@@ -326,7 +329,17 @@ Uniform frame(float t, float aspect) {
   }
   aim += (X * sinf(t * 18) + Y * sinf(t * 22) + Z * cosf(t * 25)) * (.014f + j * .053f);
   V f = normalize(aim - eye);
-  if (fly) {
+  if (!scripted && viewpoint) {
+    if(viewpoint==1) eye=c+rangeM*(radial(azimuth)*cosf(elevation)+Z*sinf(elevation));
+    else if(viewpoint==2) eye=V{-15,-7.85,141.65};
+    else {
+      float theta=-.53f*(1-smooth(20,23.94,t));
+      eye=V{-16,-5,128.66}+radial(theta)*9.f-1.55f*radial(theta+PI/2);
+    }
+    f=normalize(c-eye);
+    if(viewpoint>1)f=radial(atan2f(f.y,f.x)+azimuth)*cosf(fminf(1.55,fmaxf(-1.55,asinf(f.z)+elevation)))+Z*sinf(fminf(1.55,fmaxf(-1.55,asinf(f.z)+elevation)));
+    fov=(viewpoint==1?52:86)*zoom;
+  } else if (!scripted && fly) {
     eye = freePos;
     f = radial(yaw) * cosf(pitch) + Z * sinf(pitch);
     fov = 58;
@@ -408,6 +421,13 @@ void setup() {
     }
   }
   pad();
+  if(getenv("EXPORT_SCENE")){
+    FILE *fp=fopen("geometry.bin","wb");
+    fwrite(mesh.data(),sizeof(Vertex),mesh.size(),fp);fclose(fp);
+    fp=fopen("motion.bin","wb");
+    for(int i=0;i<1980;i++){Uniform u=frame(i/60.f,16.f/9);fwrite(&u,16,8,fp);}
+    fclose(fp);exit(0);
+  }
   geo = [gpu newBufferWithBytes:mesh.data()
                          length:mesh.size() * sizeof(Vertex)
                         options:MTLResourceStorageModeShared];
@@ -433,6 +453,8 @@ id<MTLTexture> buffer(int w, int h, bool d = false) {
   desc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
   return [gpu newTextureWithDescriptor:desc];
 }
+#include "gauges.h"
+#include "lighting.h"
 id<MTLCommandBuffer> draw(id<MTLTexture> out, float t) {
   int w = out.width, h = out.height;
   if (color.width != w || color.height != h) {
@@ -450,6 +472,9 @@ id<MTLCommandBuffer> draw(id<MTLTexture> out, float t) {
   data.oldC = prior.center;
   data.oldA = prior.axis;
   auto cmd = [queue commandBuffer];
+  id<MTLTexture> hud=gauges(t,w);
+  data.env.w=displayHUD;
+  Uniform ref;auto plate=lighting(t,ref);
   if (!shadowMap)
     shadowMap = buffer(4096, 4096, true);
   {
@@ -484,6 +509,9 @@ id<MTLCommandBuffer> draw(id<MTLTexture> out, float t) {
     [e setVertexBytes:&data length:sizeof(data) atIndex:1];
     [e setFragmentBytes:&data length:sizeof(data) atIndex:1];
     [e setFragmentTexture:noiseTex atIndex:0];
+    [e setFragmentTexture:hud atIndex:4];
+    [e setFragmentTexture:plate atIndex:5];
+    [e setFragmentBytes:&ref length:sizeof(ref) atIndex:2];
     [e setFragmentTexture:shadowMap atIndex:3];
     if (i) {
       [e setFragmentTexture:color atIndex:1];

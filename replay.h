@@ -46,7 +46,7 @@
   freePos = u.eye;
   yaw = atan2f(u.f.y, u.f.x);
   pitch = asinf(u.f.z);
-  fly = true;
+  viewpoint=0;fly = true;
 }
 - (void)keyDown:(NSEvent *)e {
   int k = e.keyCode;
@@ -56,6 +56,10 @@
   if (e.isARepeat)
     return;
   switch (k) {
+  case 18: case 19: case 20: case 21:
+    fly=tracking=false;viewpoint=k-18;zoom=1;
+    azimuth=viewpoint==1?-1.95:0;elevation=viewpoint==1?.18:0;rangeM=77;break;
+  case 4:displayHUD=!displayHUD;break;
   case 49:
     paused = !paused;
     if (paused)
@@ -64,12 +68,11 @@
       [audio play];
     break;
   case 15:
-    fly = tracking = false;
+    viewpoint=0;fly = tracking = false;
     [self seek:0];
     break;
   case 3:
-    if (fly)
-      fly = tracking = false;
+    if (fly||viewpoint){viewpoint=0;fly = tracking = false;}
     else
       [self unlockCamera];
     break;
@@ -104,11 +107,20 @@
     held[e.keyCode] = false;
 }
 - (void)mouseDragged:(NSEvent *)e {
+  if(!fly){
+    if(!viewpoint){viewpoint=1;azimuth=-1.95;elevation=.18;zoom=1;}
+    azimuth-=e.deltaX*.006;elevation=fmin(1.52,fmax(-1.52,elevation+e.deltaY*(viewpoint==1?.006:-.006)));return;
+  }
   [self unlockCamera];
   yaw -= e.deltaX * .004;
   pitch = fmin(1.55, fmax(-1.55, pitch - e.deltaY * .004));
 }
 - (void)scrollWheel:(NSEvent *)e {
+  if(!fly){
+    if(!viewpoint){viewpoint=1;azimuth=-1.95;elevation=.18;zoom=1;}
+    float d=expf(-.026*e.scrollingDeltaY);
+    if(viewpoint==1)rangeM=fmin(900,fmax(8,rangeM*d));else zoom=fmin(1.32,fmax(.12,zoom*d));return;
+  }
   [self unlockCamera];
   freePos += (radial(yaw) * cosf(pitch) + Z * sinf(pitch)) * float(e.scrollingDeltaY * .55);
 }
@@ -121,7 +133,7 @@
     if (!paused) {
       timecode = audio.isPlaying ? audio.currentTime : timecode + dt;
       if (timecode >= 33) {
-        fly = tracking = false;
+        viewpoint=0;fly = tracking = false;
         [self seek:0];
       }
     }
@@ -181,6 +193,12 @@ int play() {
       };
       key(49);
       [player seek:23.9];
+      key(19);
+      auto u=frame(23.9,1.777);
+      if(fabs(length(u.eye-u.center)-77)>.01)exit(4);
+      key(20);if(frame(23.9,1.777).eye.z<140)exit(5);
+      key(21);if(fabs(frame(23.9,1.777).eye.z-128.66)>.1)exit(6);
+      key(18);
       key(3);
       key(17);
       key(13);

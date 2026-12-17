@@ -18,7 +18,7 @@ def pulse(start,decay):
 rumble=noise(22,79)
 roar=noise(55,340)
 flutter=noise(2,12)
-power=ramp(9.15,9.52)*(1-ramp(24.07,24.68))*(.68+.29*ramp(17,22)+.14*flutter)
+power=ramp(6.0,6.4)*(1-ramp(24.07,24.68))*(.68+.29*ramp(17,22)+.14*flutter)
 crackle=np.tanh(2.6*noise(40,1400))**9
 channels=[]
 for side in [-1,1]:
@@ -26,7 +26,7 @@ for side in [-1,1]:
     air*=.66+.72*ramp(0,5)-.8*ramp(8,13)+.11*noise(.15,1)
     motor=(.36*rumble+.183*roar+.077*noise(200,3400)+.12*crackle+.054*noise(15,88))
     sound=air+np.tanh(motor*1.45)*power
-    sound+=pulse(9.23,.74)*(.4*rumble+.13*noise(80,2500))
+    sound+=pulse(6.08,.74)*(.4*rumble+.13*noise(80,2500))
     sound+=.16*pulse(24.14,1.32)*noise(25,150)
     for at,gain in [(22.95,.067),(24.01,.35),(24.18,.19),(24.63,.095)]:
         x=t-at-side*.003

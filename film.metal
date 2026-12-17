@@ -14,7 +14,7 @@ struct Vertex {
 struct Out {
   float4 pos [[position]];
   V p, n, local;
-  float2 mat;
+  float3 mat;
 };
 struct Screen {
   float4 pos [[position]];
@@ -65,8 +65,8 @@ vertex Out vs(uint id [[vertex_id]], device const Vertex *vertices [[buffer(0)]]
   V rel = p - b.eye;
   float z = dot(rel, b.f);
   if (b.e.z > .5)
-    return {orthographic(p), p, n, v.p, v.mat.xy};
-  return {float4(dot(rel, b.r) * b.d.z / b.d.y, dot(rel, b.u) * b.d.z, z - .2, z), p, n, v.p, v.mat.xy};
+    return {orthographic(p), p, n, v.p, v.mat.xyz};
+  return {float4(dot(rel, b.r) * b.d.z / b.d.y, dot(rel, b.u) * b.d.z, z - .2, z), p, n, v.p, v.mat.xyz};
 }
 constexpr sampler wrap(coord::normalized, address::repeat, filter::linear);
 float N(Tex tex, float2 p) {
@@ -83,8 +83,12 @@ float fb(Tex tex, float2 p) {
   return val;
 }
 constant V fog = V(.696, .738, .77);
+constexpr sampler projectSampler(coord::normalized,address::clamp_to_edge,filter::linear);
+float2 project(V rel,constant U &ref){
+ return .5+.5*ref.d.z*float2(dot(rel,ref.r)/ref.d.y,-dot(rel,ref.u))/max(.001,dot(rel,ref.f));
+}
 fragment float4 sky(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex tex [[texture(0)]],
-                    depth2d<float> shadow [[texture(3)]]) {
+                    depth2d<float> shadow [[texture(3)]], Tex plate [[texture(5)]],constant U &ref [[buffer(2)]]) {
   V r = ray(in.uv, b);
   float t = b.d.x;
   V col;
@@ -93,7 +97,12 @@ fragment float4 sky(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex tex
         r.xy * max(1.05, 2.85 - b.eye.z * .00166) / (r.z + .09) + float2(t * .019, 4) + b.eye.xy * .0013;
     float w = fb(tex, p), f = fb(tex, p * 2.4 + w * 2);
     float l = smoothstep(.26, .76, w * .72 + f * .28);
-    col = mix(V(.52, .563, .611), V(.86, .88, .90), l) + .11 * (f - .5) + .06 * r.x;
+    col = mix(V(.30, .388, .483), V(.817, .862, .907), l) + .11 * (f - .5) + .06 * r.x;
+    if(ref.e.w>.5){
+      float2 coord=project(r,ref);
+      V cloud=plate.sample(projectSampler,coord).rgb;
+      if(min(coord.x,coord.y)>0&&max(coord.x,coord.y)<1&&cloud.g>.55)col+=.015*(cloud.g-.68);
+    }
     col = mix(fog, col, smoothstep(0., .29, r.z));
   } else {
     float2 p = b.eye.xy - b.eye.z * r.xy / r.z;
@@ -139,6 +148,10 @@ fragment float4 sky(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex tex
         col = V(.52, .474, .393) * (.85 + .25 * g);
     }
     col *= occlusion(shadow, V(p, 0));
+    float salt=fb(tex,p*.27);
+    col*=.89+.23*salt;
+    float bank=abs(w+.025*g-.424);
+    if(d<0&&max(a.x,a.y)>0)col+=.133*(1.-smoothstep(.001,.013,bank));
     float dust = smoothstep(16., 22., t) * (1 - smoothstep(24., 33., t));
     col = mix(col, V(.68, .627, .56),
               dust * smoothstep(.27, .73, fb(tex, p * .022 - normalize(p) * (t - 16) * .42)) *
@@ -148,7 +161,7 @@ fragment float4 sky(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex tex
   return float4(col, 1);
 }
 fragment float4 surface(Out in [[stage_in]], constant U &b [[buffer(1)]], Tex tex [[texture(0)]],
-                        depth2d<float> shadow [[texture(3)]]) {
+                        depth2d<float> shadow [[texture(3)]], Tex plate [[texture(5)]],constant U &ref [[buffer(2)]]) {
   V n = normalize(in.n), v = normalize(b.eye - in.p), p = in.local;
   float m = in.mat.x, t = b.d.x, h = p.z, az = atan2(p.y, p.x), x = az * 4.5;
   float l = .53 + .34 * n.z + .19 * dot(n, V(.5, -.85, .1));
@@ -199,6 +212,23 @@ fragment float4 surface(Out in [[stage_in]], constant U &b [[buffer(1)]], Tex te
   if (m == 6)
     c = V(1, .92, .72);
   c *= mix(1., occlusion(shadow, in.p), 1. - smoothstep(150., 200., in.p.z));
+  if(ref.e.w>.5){
+    V point=in.p;
+    if(in.mat.z==1)point=turn(in.local-V(0,0,25),ref.a)+ref.c;
+    if(in.mat.z>=2){
+      float sign=in.mat.z==2?1:-1;
+      float2 anchor=float2(-16,5*sign),q=in.local.xy-anchor;
+      float angle=ref.e.x*sign;
+      point.xy=anchor+q*cos(angle)+float2(-q.y,q.x)*sin(angle);
+    }
+    float2 uv=project(point-ref.eye,ref);
+    V baked=plate.sample(projectSampler,uv).rgb;
+    float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+    float weight=(1.-smoothstep(.465,.5,edge))*(in.mat.z==1?.69:.52);
+    if(m==2|| (m==1&&abs(az)<1.32))weight*=1.-smoothstep(.29,.48,baked.g);
+    if(in.mat.z==0&&baked.g>.58)weight*=.2;
+    c=mix(c,baked,weight);
+  }
   float dist = length(in.p - b.c + b.a * 25);
   c += b.d.w * V(1, .43, .23) * exp(-dist * .125) * (.15 + .85 * saturate(-dot(n, b.a)));
   c *= 1 - .26 * exp(-max(0., length(in.p.xy + float2(24, 0)) - 4) * .12);
@@ -206,7 +236,7 @@ fragment float4 surface(Out in [[stage_in]], constant U &b [[buffer(1)]], Tex te
 }
 constexpr sampler clampS(coord::normalized, address::clamp_to_edge, filter::linear);
 fragment float4 grade(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex tex [[texture(0)]],
-                      Tex img [[texture(1)]], depth2d<float> depth [[texture(2)]]) {
+                      Tex img [[texture(1)]], depth2d<float> depth [[texture(2)]], Tex hud [[texture(4)]]) {
   float2 uv = in.uv;
   V dir = ray(uv, b), light = 0.;
   float t = b.d.x;
@@ -221,8 +251,8 @@ fragment float4 grade(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex t
     if (s > 0 && s < scene + 1 && z > -6 && z < 150 && r < 36) {
       float2 p = float2(x, z - 104 * t);
       float w = fb(tex, p * float2(.36, .095)), f = fb(tex, p * .07 + 4.);
-      float len = power * (51 + 11 * sin(t * 72) + 38 * w);
-      float width = 1.54 + .087 * max(z, 0.) + w * .95;
+      float len = power * (42 + 4 * sin(t * 72) + 29 * w);
+      float width = 1.04 + .046 * max(z, 0.) + w * .74;
       float fall = exp(-pow(r / width, 2.)) * smoothstep(-.4, 1., z) * (1 - smoothstep(0., len, z));
       float integrated = 0;
       for (int i = -5; i <= 5; i++) {
@@ -233,8 +263,8 @@ fragment float4 grade(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex t
       }
       float flame = fall * (.37 + .24 * integrated + .22 * sin(z * 1.4 + t * 39));
       flame *= .76 + .4 * smoothstep(1., 11., z) + .29 * cos(x * 5) * exp(-abs(z) * .18);
-      light += power * (V(1, .57, .28) * flame * 1.68 + V(.44, .52, 1) * flame * exp(-abs(z) * .12));
-      light += V(.93, .51, .25) * power * .34 * exp(-r * .14 - abs(z) * .038);
+      light += power * (V(1, .59, .69) * flame * 1.68 + V(.44, .52, 1) * flame * exp(-abs(z) * .12));
+      light += V(.88, .54, .46) * power * .21 * exp(-r * .14 - abs(z) * .038);
       float vapor = (1 - smoothstep(0., 23. + .09 * z, r)) * smoothstep(9., 51., z) *
                     (1 - smoothstep(63., 144., z)) * f;
       light += V(.27, .24, .21) * vapor * power;
@@ -297,7 +327,8 @@ fragment float4 grade(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex t
       c += img.sample(clampS, uv + vel * (float(i) / 6.)).rgb * (1 - .037 * ao);
     c /= 6;
   }
-  c += light;
+  c+=light/(1.+.38*light);
+  c*=V(.97,.992,1.01);
   if (t < 9.8) {
     float mist = fb(tex, dir.xy * 3. + float2(dir.z * 6, t * .44) + 3.);
     c = mix(c, fog, .51 * smoothstep(.39, .76, mist) * (1 - smoothstep(2., 9., t)));
@@ -305,5 +336,16 @@ fragment float4 grade(Screen in [[stage_in]], constant U &b [[buffer(1)]], Tex t
   c = (c - .44) * 1.048 + .44;
   c *= 1 - .15 * dot(uv - .5, uv - .5);
   c += .022 * (tex.sample(wrap, (in.pos.xy + t * 719) / 512).r - .5);
+  if(b.e.w>.5){
+   float2 screen=in.uv;
+   float y=(1.-screen.y)*1920./b.d.y;
+   if(y<240.){
+    float side=smoothstep(.28,.342,abs(screen.x-.5)+.00051*(165.-y));
+    float fade=(1.-smoothstep(0.,230.,y))*.86+side*.24*(1.-smoothstep(182.,186.,y));
+    c*=1.-min(.94,fade);
+    float4 h=hud.sample(clampS,float2(screen.x,1.-y/240.));
+    c=c*(1.-h.a)+h.rgb;
+   }
+  }
   return float4(c, 1);
 }
