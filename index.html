@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Starship Flight 15</title>
+<meta name="description" content="Watch Ship 42 return in 4K or ride the catch arm in a 33-second interactive reconstruction of Starship Flight 15.">
+<meta property="og:title" content="Starship Flight 15"><meta property="og:image" content="https://dylanchauhan.github.io/starship/catch.jpg"><meta property="og:description" content="33 seconds. Four cameras. Watch in 4K or take control of the catch.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#060b10;color:white;font:16px Arial,sans-serif}main{height:100svh;min-height:500px;position:relative;overflow:hidden;isolation:isolate;background:#273747}
+main:before{content:"";position:absolute;inset:-3%;z-index:-3;background:url(hero.jpg) left center/255% 150% no-repeat;filter:blur(5px)}
+main:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#06111fe0,#0c1b2e99 32%,#11203822 65%,transparent 87%,#030c1844)}
+main img{position:absolute;bottom:0;width:100%;height:64%;object-fit:cover;object-position:50% 36%;z-index:-2;mask-image:linear-gradient(transparent,#000 19%)}
+header,.top,.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding:clamp(24px,4vh,54px) 5vw;font-size:14px;letter-spacing:.09em;text-transform:uppercase;font-weight:600}
+h1{font-size:clamp(18px,1.65vw,28px);margin:0;letter-spacing:-.025em;font-weight:800}
+a,button{color:white;cursor:pointer;text-decoration:none;font:inherit}
+nav{display:flex;gap:clamp(22px,4vw,68px);align-items:center}
+nav a{font:bold 13px ui-monospace,monospace;letter-spacing:.06em;display:flex;gap:9px;align-items:center}nav a:hover{text-decoration:underline}
+button{background:none;border:1px solid #ffffffab;border-radius:5px;font:bold 13px ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;padding:13px 20px;transition:background .2s,color .2s}
+button:hover,button.active,.primary{background:white;color:#081018}
+.row{position:absolute;top:33%;left:50%;transform:translate(-50%,-50%);display:flex;gap:16px}
+.row button{display:flex;align-items:center;justify-content:center;gap:12px;width:clamp(165px,15vw,224px);height:60px}
+.row button:not(.primary){background:#08152144}
+.row button:not(.primary):hover{background:white}
+.primary:hover{background:#dcecf9}
+#screen{background:black;position:fixed;inset:0;z-index:3}canvas,video{width:100%;height:100%;object-fit:contain;touch-action:none}canvas{cursor:grab}.top,.bar,#msg{position:absolute;z-index:5;left:0;right:0;padding:18px 3vw;background:linear-gradient(#000a,transparent)}.top{top:0}.bar{bottom:0;background:linear-gradient(transparent,#000d);justify-content:center}.bar[hidden],[hidden]{display:none!important}.top button,.bar button{background:#08121caa;color:white;padding:12px}.top button.active,.top button:hover,.bar button:hover{background:white;color:black}#msg{top:45%;text-align:center;background:none}input{accent-color:white;width:min(40vw,540px)}#stats{font:14px monospace;text-shadow:0 1px 4px black;text-align:center;width:100%}#view{display:flex;gap:5px;flex-wrap:wrap}
+@media(max-width:760px){header{font-size:11px;padding:26px 4vw;letter-spacing:.035em}h1{font-size:15px}nav{gap:12px}nav svg{display:none}.row{gap:10px}.row button{width:42vw;padding:0;height:52px;font-size:12px;gap:8px}main img{object-position:46% center}main:before{background-size:auto 130%}.top,.bar{gap:8px}.top button,.bar button{font-size:11px;padding:10px 7px}#stats{font-size:12px}.mono{font-size:11px}}
+@media(prefers-reduced-motion:reduce){main:before{animation:none}}
+</style></head>
+<body><main><header><h1>Starship Flight 15</h1><nav><span>Dylan Chauhan</span><a href="https://github.com/dylanchauhan/starship">GitHub</a></nav></header>
+<div class="row"><button class="primary" id="start">Explore in 3D</button><button id="watch">▶ &nbsp;Watch 4K</button></div>
+<img src="catch.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"></main><div id="screen" hidden><div class="top"><div id="view"><button>Film</button><button>Orbit</button><button>Tower</button><button>Ride arm</button></div><button id="closeBtn">✕ Close</button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><div id="stats"></div><button id="pause">Pause</button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute">Sound off</button><button id="catchBtn">Catch</button></div></div>
+<script type="module">
+const $=s=>document.querySelector(s), screen=$('#screen'),v=$('video'),c=$('canvas'),bar=$('.bar'),view=$('#view'),msg=$('#msg');let sim,url,session=0;
+function close(){session++;v.pause();sim?.stop();screen.hidden=true}
+$('#closeBtn').onclick=close;onkeydown=e=>{if(e.key==='Escape')close()}
+async function open(mode){let id=++session;screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.textContent='Loading…';try{
+if(mode){sim??=await (await import('./replay.js')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(!url){let n=0,parts=await Promise.all(Array.from({length:8},async(_,i)=>{let r=await fetch('movie'+i+'.bin');if(!r.ok)throw Error();let b=await r.blob();if(session===id)msg.textContent='Loading 4K film · '+Math.round(++n*100/8)+'%';return b}));url=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));v.src=url}
+if(id!==session)return;msg.textContent='';v.currentTime=0;v.play().catch(()=>{})
+}catch(e){console.error(e);msg.textContent=mode?'3D requires WebGL 2. Try the 4K film or another browser.':'Could not load the film. Close and try again.'}}
+$('#start').onclick=()=>open(true);$('#watch').onclick=()=>open(false)
+</script></body></html>
