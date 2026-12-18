@@ -2,6 +2,8 @@
 <meta name="description" content="Watch Ship 42 return in 4K or ride the catch arm in a 33-second interactive reconstruction of Starship Flight 15.">
 <meta property="og:title" content="Starship Flight 15"><meta property="og:image" content="https://dylanchauhan.github.io/starship/catch.jpg"><meta property="og:description" content="33 seconds. Four cameras. Watch in 4K or take control of the catch.">
 <style>
+@font-face{font-family:Barlow;src:url('light.woff2') format('woff2');font-weight:300;font-display:swap}
+:root{--panel:#0b121b;--ink:#f3f3fa}
 @font-face{font-family:Barlow;src:url('regular.woff2') format('woff2');font-weight:400;font-display:swap}
 *{box-sizing:border-box}body{margin:0;background:#060b10;color:white;font:16px Arial,sans-serif}main{height:100svh;min-height:500px;position:relative;overflow:hidden;isolation:isolate;background:#273747}
 main:before{content:"";position:absolute;inset:-3%;z-index:-3;background:url(hero.jpg) left center/255% 150% no-repeat;filter:blur(5px)}
@@ -21,7 +23,7 @@ button:hover,button.active{background:white;color:#081018}
 .row svg{width:17px;height:17px;color:#c6c8d0;transition:transform .2s}
 .row button:hover,.row button:focus-visible{background:rgba(5,7,10,.78);border-color:#e0e2e9}
 .row button:hover svg{transform:translateX(3px)}
-#screen{background:black;position:fixed;inset:0;z-index:3}canvas,video{width:100%;height:100%;object-fit:contain;touch-action:none}canvas{cursor:default}.top,.bar,#msg{position:absolute;z-index:5;left:0;right:0;padding:18px 3vw;background:linear-gradient(#000a,transparent)}.top{top:0}.bar{bottom:0;background:linear-gradient(transparent,#000d);justify-content:center}.bar[hidden],[hidden]{display:none!important}.top button,.bar button{background:#08121caa;color:white;padding:12px}.top button.active,.top button:hover,.bar button:hover{background:white;color:black}#msg{top:45%;text-align:center;background:none}input{accent-color:white;width:min(40vw,540px)}#stats{font:400 19.5px Barlow,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums;text-shadow:0 1px 4px black;text-align:center;width:100%}#view{display:flex;gap:5px;flex-wrap:wrap}
+#screen{background:black;position:fixed;inset:0;z-index:3}canvas,video{width:100%;height:100%;object-fit:contain;touch-action:none}canvas{cursor:default}.top,.bar,#msg{position:absolute;z-index:5;left:0;right:0;padding:18px 3vw;background:linear-gradient(#000a,transparent)}.top{top:0}.bar{bottom:0;background:linear-gradient(transparent,#000d);justify-content:center}.bar[hidden],[hidden]{display:none!important}.top button,.bar button{background:#08121caa;color:white;padding:12px}.top button.active,.top button:hover,.bar button:hover{background:white;color:black}#msg{top:45%;text-align:center;background:none}input{accent-color:white;width:min(40vw,540px)}#stats{font:300 19.5px Barlow,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #0009;text-align:center;width:100%}#view{display:flex;gap:5px;flex-wrap:wrap}
 @media(max-width:760px){header{font-size:clamp(10px,2.85vw,14px);letter-spacing:.085em;gap:5px}nav{gap:4vw}.row{gap:10px}.row button{padding:0 15px;height:50px;font-size:13px;gap:11px}main img{left:calc(50% + 16px);object-position:47.5% center}main:before{background-size:auto 130%}.top,.bar{gap:8px}.top button,.bar button{font-size:11px;padding:10px 7px}#stats{font-size:clamp(14px,4.2vw,16.5px);letter-spacing:.025em}.mono{font-size:11px}}
 @media(prefers-reduced-motion:reduce){main:before{animation:none}}
 #closeBtn,#dismiss,#pause,#mute{display:grid;place-items:center;width:44px;height:44px;padding:0;border:none;border-radius:50%;background:#060b1080;color:white}
@@ -32,10 +34,10 @@ button:hover,button.active{background:white;color:#081018}
 #pause[data-on="true"] .play,#pause[data-on="false"] .pause,#mute[data-on="true"] .silent,#mute[data-on="false"] .waves{display:none}
 #msg{pointer-events:none;top:50%;transform:translateY(-50%);padding:0 14px;font:400 14px/1.5 Barlow,sans-serif;letter-spacing:.18em;text-transform:uppercase}
 #msg:empty{display:none}
-#msg.loading{color:#20252a;letter-spacing:.115em;font-variant-numeric:tabular-nums}
+#msg.loading{color:var(--ink);letter-spacing:.14em;font-variant-numeric:tabular-nums}
 #msg.loading:before{content:"";display:inline-block;background:currentColor;width:9px;height:9px;border-radius:100%;margin-right:13px;vertical-align:1px}
-#msg.loading:after{content:"";display:block;width:190px;height:2px;margin:22px auto 0;background:linear-gradient(90deg,currentColor var(--pct,0%),#20252a33 var(--pct,0%))}
-#screen:has(.loading){background:radial-gradient(ellipse at center,#909293,#656a6e 85%)}
+#msg.loading:after{content:"";display:block;width:190px;height:2px;margin:22px auto 0;background:linear-gradient(90deg,currentColor var(--pct,0%),#ffffff30 var(--pct,0%))}
+#screen:has(.loading){background:var(--panel)}
 #screen:has(.loading) video{visibility:hidden}
 header,.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.15vw,env(safe-area-inset-right))}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px}
@@ -65,13 +67,14 @@ header,.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.1
 @media(max-width:480px){.bar input{width:auto;flex:1;min-width:50px}.row button{padding:0 12px;font-size:12px;gap:9px}header{gap:4px}nav{gap:3vw}#view button{font-size:10px;padding:10px 6px}.top{gap:3px}}
 .bar{flex-wrap:nowrap}
 .bar input{min-width:32px}
-#guide{width:min(400px,94vw);max-height:92dvh;padding:20px 24px;border:1px solid #ffffff45;border-radius:8px;background:#0b121bf5;color:#f3f3fa;font:400 14px/1.4 Barlow,sans-serif;letter-spacing:.055em}
+#guide{width:min(400px,94vw);max-height:92dvh;padding:20px 24px;border:1px solid #ffffff45;border-radius:8px;background:var(--panel);color:var(--ink);font:400 14px/1.4 Barlow,sans-serif;letter-spacing:.055em}
 #guide::backdrop{background:#03070c85;backdrop-filter:blur(5px)}
 #guide h2{margin:0 0 14px;font:inherit;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
 #guide dl{margin:0;display:grid;grid-template-columns:1fr auto}
 #guide :is(dt,dd){padding:8px 0;border-top:1px solid #ffffff20}
 #guide dd{margin:0;text-align:right;text-transform:uppercase;letter-spacing:.1em;color:#ced8e4}
-#guide p{color:#bec9d7;font-size:13px;margin:14px 0 0}
+header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-area-inset-left)) + var(--inset)) calc(max(8px,1.15vw,env(safe-area-inset-right)) + var(--inset));padding-top:calc(18px + var(--inset))}
+@media(max-width:1160px){header{padding-top:calc(10px + var(--inset))}}
 @media(max-width:400px){.bar{gap:4px;padding-inline:6px}.bar button{padding-inline:5px;font-size:10px}}
 </style></head>
 <body><main><header><h1>Starship Flight 15</h1><nav><span>Dylan Chauhan</span><a href="https://github.com/dylanchauhan/starship">GitHub</a></nav></header>
@@ -86,12 +89,12 @@ header,.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.1
 <dt>Ride arm</dt><dd>4</dd>
 <dt>Play / pause</dt><dd>Space</dd>
 <dt>Mute / unmute</dt><dd>M</dd>
-<dt>Seek 5 seconds</dt><dd>← / →</dd>
-<dt>Jump to catch</dt><dd>C</dd>
+<dt>Skip 5 seconds</dt><dd>← / →</dd>
+<dt>Catch</dt><dd>C</dd>
 <dt>Restart</dt><dd>R</dd>
 <dt>Close panel / exit</dt><dd>Esc</dd>
 </dl>
-<p>Move the pointer or drag on a touchscreen to look around in Orbit, Tower or Ride Arm. Scroll or pinch to zoom.</p>
+
 </dialog></div>
 <script type="module">
 const $=s=>document.querySelector(s), screen=$('#screen'),v=$('video'),c=$('canvas'),bar=$('.bar'),view=$('#view'),msg=$('#msg');let sim,url,session=0;
@@ -103,7 +106,7 @@ $('#dismiss').onclick=()=>guide.close()
 $('#closeBtn').onclick=close
 onkeydown=e=>{if(e.key==='Escape'&&!guide.open)close()}
 async function open(mode){let id=++session;screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=6')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(mode){sim??=await (await import('./replay.js?v=7')).init();if(id!==session)return;sim.start();msg.textContent='';return}
 if(!url){
  const sizes=Array(8).fill(0),parts=[],queue=[0,1,2,3,4,5,6,7]
  async function worker(){

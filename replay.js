@@ -50,7 +50,8 @@ canvas.onpointerenter=e=>{if(e.pointerType==='mouse')hover=[e.clientX,e.clientY]
 canvas.onpointerleave=()=>{hover=null}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);pinch=0}
 canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
-function scale(s){if(!mode)camera(1);if(mode===1)dist=T.MathUtils.clamp(dist*s,8,900);else zoom=T.MathUtils.clamp(zoom*s,.14,1.25)}
+const lookRate=.007*.82,zoomRate=1.18
+function scale(s){s=Math.pow(s,zoomRate);if(!mode)camera(1);if(mode===1)dist=T.MathUtils.clamp(dist*s,8,900);else zoom=T.MathUtils.clamp(zoom*s,.14,1.25)}
 canvas.onpointermove=e=>{
  const mouse=e.pointerType==='mouse',point=[e.clientX,e.clientY]
  const old=mouse?hover:fingers.get(e.pointerId)
@@ -65,8 +66,8 @@ canvas.onpointermove=e=>{
  }
  // Keep the directed Film shot intact while crossing the canvas to the controls.
  if(!mode){if(mouse&&!e.buttons)return;camera(1)}
- az-=(point[0]-old[0])*.007
- el=T.MathUtils.clamp(el+(mode===1?1:-1)*(point[1]-old[1])*.007,-1.5,1.5)
+ az-=(point[0]-old[0])*lookRate
+ el=T.MathUtils.clamp(el+(mode===1?1:-1)*(point[1]-old[1])*lookRate,-1.5,1.5)
 }
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(e.deltaY*.0015))}
 function icon(selector,on,label){let b=$(selector);b.dataset.on=String(on);b.title=label+(selector==='#pause'?' (Space)':' (M)');b.setAttribute('aria-label',label)}
@@ -77,8 +78,8 @@ $('#pause').setAttribute('aria-keyshortcuts','Space')
 $('#mute').setAttribute('aria-keyshortcuts','M')
 $('#mute').title='Unmute (M)'
 $('#catchBtn').setAttribute('aria-keyshortcuts','C')
-$('#catchBtn').title='Jump to catch (C)'
-slider.title='Seek ±5 seconds (← / →) · Restart (R)'
+$('#catchBtn').title='Catch (C)'
+slider.title='Skip ±5 seconds (← / →) · Restart (R)'
 slider.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight R')
 window.addEventListener('keydown',e=>{
  if(!running||$('#guide').open||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
