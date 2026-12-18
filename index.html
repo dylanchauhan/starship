@@ -31,22 +31,31 @@ button:hover,button.active{background:white;color:#081018}
 #pause[data-on="true"] .play,#pause[data-on="false"] .pause,#mute[data-on="true"] .silent,#mute[data-on="false"] .waves{display:none}
 #msg{pointer-events:none;top:50%;transform:translateY(-50%);padding:0 14px;font:400 14px/1.5 Barlow,sans-serif;letter-spacing:.18em;text-transform:uppercase}
 #msg:empty{display:none}
-#msg.loading:before{content:"";display:inline-block;background:#ffcf88;width:9px;height:9px;border-radius:100%;margin-right:13px;vertical-align:1px}
-#msg.loading:after{content:"";display:block;width:190px;height:2px;margin:22px auto 0;background:linear-gradient(90deg,#ffe2ad var(--pct,0%),#ffffff2b var(--pct,0%))}
-#screen:has(.loading){background:radial-gradient(ellipse at center,#252320,#0c0e10 74%)}
+#msg.loading{color:#20252a;letter-spacing:.115em;font-variant-numeric:tabular-nums}
+#msg.loading:before{content:"";display:inline-block;background:currentColor;width:9px;height:9px;border-radius:100%;margin-right:13px;vertical-align:1px}
+#msg.loading:after{content:"";display:block;width:190px;height:2px;margin:22px auto 0;background:linear-gradient(90deg,currentColor var(--pct,0%),#20252a33 var(--pct,0%))}
+#screen:has(.loading){background:radial-gradient(ellipse at center,#e1e4e6,#9da5ac 85%)}
 #screen:has(.loading) video{visibility:hidden}
-#stats{flex:0 0 100%;text-align:center}
+.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.15vw,env(safe-area-inset-right));display:grid;grid-template-columns:1fr auto 1fr}
+#stats{white-space:nowrap;grid-column:2}
+#view[hidden]+#stats{display:none}
+#closeBtn{grid-column:3;grid-row:1}
+@media(max-width:1160px){
+ .top{grid-template-columns:1fr auto;row-gap:8px;padding-block:10px 24px}
+ #stats{grid-column:1/-1;grid-row:2;font-size:clamp(12px,3.85vw,19.5px)}
+ #closeBtn{grid-column:2}
+}
 @media(max-width:480px){.bar input{width:auto;flex:1;min-width:50px}.row button{padding:0 12px;font-size:12px;gap:9px}header{gap:4px}nav{gap:3vw}#view button{font-size:10px;padding:10px 6px}.top{gap:3px}}
 </style></head>
 <body><main><header><h1>Starship Flight 15</h1><nav><span>Dylan Chauhan</span><a href="https://github.com/dylanchauhan/starship">GitHub</a></nav></header>
 <div class="row"><button id="start">Explore in 3D<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button><button id="watch">Watch 4K<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button></div>
-<img src="catch.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"></main><div id="screen" hidden><div class="top"><div id="view"><button>Film</button><button>Orbit</button><button>Tower</button><button>Ride arm</button></div><button id="closeBtn" data-on="false" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 5L19 19M19 5L5 19"/></svg></button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><div id="stats"></div><button id="pause" data-on="false" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3L21 12 6 21Z"/><path class="pause" d="M5 4H10V20H5ZM14 4H19V20H14Z"/></svg></button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute" data-on="false" aria-label="Unmute" title="Unmute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="line waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="line silent" d="M16 9L22 15M22 9L16 15"/></svg></button><button id="catchBtn">Catch</button></div></div>
+<img src="catch.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"></main><div id="screen" hidden><div class="top"><div id="view"><button>Film</button><button>Orbit</button><button>Tower</button><button>Ride arm</button></div><div id="stats"></div><button id="closeBtn" aria-keyshortcuts="Escape" data-on="false" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 5L19 19M19 5L5 19"/></svg></button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><button id="pause" data-on="false" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3L21 12 6 21Z"/><path class="pause" d="M5 4H10V20H5ZM14 4H19V20H14Z"/></svg></button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute" data-on="false" aria-label="Unmute" title="Unmute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="line waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="line silent" d="M16 9L22 15M22 9L16 15"/></svg></button><button id="catchBtn">Catch</button></div></div>
 <script type="module">
 const $=s=>document.querySelector(s), screen=$('#screen'),v=$('video'),c=$('canvas'),bar=$('.bar'),view=$('#view'),msg=$('#msg');let sim,url,session=0;
 function close(){session++;v.pause();sim?.stop();screen.hidden=true}
 $('#closeBtn').onclick=close;onkeydown=e=>{if(e.key==='Escape')close()}
 async function open(mode){let id=++session;screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=3')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(mode){sim??=await (await import('./replay.js?v=4')).init();if(id!==session)return;sim.start();msg.textContent='';return}
 if(!url){
  const sizes=Array(8).fill(0),parts=[],queue=[0,1,2,3,4,5,6,7]
  async function worker(){

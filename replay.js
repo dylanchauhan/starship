@@ -40,17 +40,41 @@ flame.rotation.x=Math.PI/2;objects[1].add(flame)
 let running=false,playing=true,t=0,prev=0,mode=1,az=-1.9,el=.2,dist=81,zoom=1,id
 const buttons=[...document.querySelectorAll('#view button')]
 function camera(i){mode=i;az=i===1?-1.9:0;el=i===1?.2:0;zoom=1;dist=81;buttons.forEach((b,j)=>b.classList.toggle('active',j===i))}
-buttons.forEach((b,i)=>b.onclick=()=>camera(i))
+buttons.forEach((b,i)=>{
+ b.title=b.textContent+' ('+(i+1)+')'
+ b.setAttribute('aria-keyshortcuts',String(i+1))
+ b.onclick=()=>camera(i)
+})
 let fingers=new Map(),pinch=0
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);pinch=0}
 canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
 function scale(s){if(!mode)camera(1);if(mode===1)dist=T.MathUtils.clamp(dist*s,8,900);else zoom=T.MathUtils.clamp(zoom*s,.14,1.25)}
 canvas.onpointermove=e=>{let old=fingers.get(e.pointerId);if(!old)return;if(!mode)camera(1);fingers.set(e.pointerId,[e.clientX,e.clientY]);if(fingers.size>1){let [a,b]=fingers.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)scale(pinch/d);pinch=d;return}az-=(e.clientX-old[0])*.007;el=T.MathUtils.clamp(el+(mode===1?1:-1)*(e.clientY-old[1])*.007,-1.5,1.5)}
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(e.deltaY*.0015))}
-function icon(selector,on,label){let b=$(selector);b.dataset.on=String(on);b.title=label;b.setAttribute('aria-label',label)}
+function icon(selector,on,label){let b=$(selector);b.dataset.on=String(on);b.title=label+(selector==='#pause'?' (Space)':' (M)');b.setAttribute('aria-label',label)}
 function sync(){audio.currentTime=t;if(playing&&!audio.muted)audio.play().catch(()=>{});else audio.pause();icon('#pause',playing,playing?'Pause':'Play')}
 audio.muted=true;$('#mute').onclick=()=>{audio.muted=!audio.muted;icon('#mute',!audio.muted,audio.muted?'Unmute':'Mute');sync()}
 $('#pause').onclick=()=>{playing=!playing;sync()};slider.oninput=()=>{t=+slider.value;sync()};$('#catchBtn').onclick=()=>{t=20;playing=true;sync()}
+$('#pause').setAttribute('aria-keyshortcuts','Space')
+$('#mute').setAttribute('aria-keyshortcuts','M')
+$('#mute').title='Unmute (M)'
+$('#catchBtn').setAttribute('aria-keyshortcuts','C')
+$('#catchBtn').title='Jump to catch (C)'
+slider.title='Seek ±5 seconds (← / →) · Restart (R)'
+slider.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight R')
+window.addEventListener('keydown',e=>{
+ if(!running||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
+ const key=e.key.toLowerCase()
+ const actions={' ':'#pause',m:'#mute',c:'#catchBtn'}
+ if(key==='arrowleft'||key==='arrowright'){
+  t=T.MathUtils.clamp(t+(key==='arrowleft'?-5:5),0,32.99)
+  sync()
+ }else if(/^[1-4]$/.test(key))camera(Number(key)-1)
+ else if(key==='r'){t=0;playing=true;sync()}
+ else if(Object.hasOwn(actions,key)){if(!e.repeat)$(actions[key]).click()}
+ else return
+ e.preventDefault()
+})
 function draw(now){
 if(!running)return
 if(playing){t=(t+Math.min(.15,(now-prev)/1000))%33;if(!audio.muted&&Math.abs(audio.currentTime-t)>.27)sync()}prev=now;slider.value=t
