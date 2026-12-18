@@ -45,11 +45,29 @@ buttons.forEach((b,i)=>{
  b.setAttribute('aria-keyshortcuts',String(i+1))
  b.onclick=()=>camera(i)
 })
-let fingers=new Map(),pinch=0
+let fingers=new Map(),pinch=0,hover=null
+canvas.onpointerenter=e=>{if(e.pointerType==='mouse')hover=[e.clientX,e.clientY]}
+canvas.onpointerleave=()=>{hover=null}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);pinch=0}
 canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
 function scale(s){if(!mode)camera(1);if(mode===1)dist=T.MathUtils.clamp(dist*s,8,900);else zoom=T.MathUtils.clamp(zoom*s,.14,1.25)}
-canvas.onpointermove=e=>{let old=fingers.get(e.pointerId);if(!old)return;if(!mode)camera(1);fingers.set(e.pointerId,[e.clientX,e.clientY]);if(fingers.size>1){let [a,b]=fingers.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)scale(pinch/d);pinch=d;return}az-=(e.clientX-old[0])*.007;el=T.MathUtils.clamp(el+(mode===1?1:-1)*(e.clientY-old[1])*.007,-1.5,1.5)}
+canvas.onpointermove=e=>{
+ const mouse=e.pointerType==='mouse',point=[e.clientX,e.clientY]
+ const old=mouse?hover:fingers.get(e.pointerId)
+ if(mouse)hover=point
+ if(!old)return
+ if(fingers.has(e.pointerId))fingers.set(e.pointerId,point)
+ if(fingers.size>1){
+  const [a,b]=fingers.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1])
+  if(pinch&&d)scale(pinch/d)
+  pinch=d
+  return
+ }
+ // Keep the directed Film shot intact while crossing the canvas to the controls.
+ if(!mode){if(mouse&&!e.buttons)return;camera(1)}
+ az-=(point[0]-old[0])*.007
+ el=T.MathUtils.clamp(el+(mode===1?1:-1)*(point[1]-old[1])*.007,-1.5,1.5)
+}
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(e.deltaY*.0015))}
 function icon(selector,on,label){let b=$(selector);b.dataset.on=String(on);b.title=label+(selector==='#pause'?' (Space)':' (M)');b.setAttribute('aria-label',label)}
 function sync(){audio.currentTime=t;if(playing&&!audio.muted)audio.play().catch(()=>{});else audio.pause();icon('#pause',playing,playing?'Pause':'Play')}
@@ -63,7 +81,7 @@ $('#catchBtn').title='Jump to catch (C)'
 slider.title='Seek ±5 seconds (← / →) · Restart (R)'
 slider.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight R')
 window.addEventListener('keydown',e=>{
- if(!running||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
+ if(!running||$('#guide').open||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return
  const key=e.key.toLowerCase()
  const actions={' ':'#pause',m:'#mute',c:'#catchBtn'}
  if(key==='arrowleft'||key==='arrowright'){
@@ -93,5 +111,5 @@ cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProje
 let speed=Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216
 $('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=445?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
 id=requestAnimationFrame(draw)}
-return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){running=false;cancelAnimationFrame(id);audio.pause()}}
+return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
 }
