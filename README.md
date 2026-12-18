@@ -1,10 +1,30 @@
-# SpaceX's Starship Flight 15
+# Starship Flight 15
 
-![Flight 15 camera sequence](frames.jpg)
+[**Explore in 3D or watch in 4K**](https://dylanchauhan.github.io/starship/) · [ChatGPT Sites mirror](https://starship-flight-15.creamyblossom5.chatgpt.site/)
 
-## Watch and explore
+Follow Ship 42 through the final 33 seconds of descent. Orbit the ship, watch from the tower, or ride the moving catch arm. For a quick look at the catch, open **Explore in 3D**, press **4**, then **C**.
 
-On an Apple silicon Mac with Python 3, Xcode Command Line Tools and Blender 5.3 installed in Applications, run the commands below from the repository root. The Cycles export generates the Blender file and lighting views. A prebuilt app can run independently.
+![Ship 42 approaching the tower in the simulated Flight 15 sequence](frames.jpg)
+
+## Browser controls
+
+Move the pointer to look around in Orbit, Tower or Ride Arm. On a touchscreen, drag instead. Scroll or pinch to zoom. Film follows the edited camera sequence.
+
+| Key | Action |
+| --- | --- |
+| 1 / 2 / 3 / 4 | Film / Orbit / Tower / Ride Arm |
+| Space | Play or pause |
+| M | Mute or unmute |
+| ← / → | Skip 5 seconds backward or forward |
+| C | Catch |
+| R | Restart |
+| Esc | Close the controls panel or exit the player |
+
+The [web player source](https://github.com/dylanchauhan/starship/tree/gh-pages) lives on the `gh-pages` branch. The desktop build and rendering tools are below.
+
+## Build the Mac app
+
+Use an Apple silicon Mac with Python 3, Xcode Command Line Tools and Blender 5.3 in `/Applications`. Run these commands from the repository root.
 
 ```sh
 python3 -m venv .venv
@@ -18,7 +38,9 @@ bash package.sh
 open "Flight 15 II.app"
 ```
 
-| Key | Camera |
+### Mac controls
+
+| Key | Action |
 | --- | --- |
 | 1 | Edited sequence |
 | 2 | Orbit Ship 42. Drag to rotate and scroll to change distance |
@@ -28,15 +50,19 @@ open "Flight 15 II.app"
 | W, A, S, D and E, Q | Move horizontally and vertically in free flight. Hold Shift for speed |
 | T | Follow the ship in free flight |
 | H | Hide or show the instrument panel |
-| Space, left and right arrows | Pause or seek by one second |
+| Space, left and right arrows | Play or pause, skip one second backward or forward |
 | R, M, Escape | Restart, mute or close |
 
 The tower views follow the vehicle. Drag to offset the view and scroll to zoom. To start with the catch, pause, seek to T+22:32:30 and press 4, then resume. Press 3 to see the approach from above.
 
-## Production
+## Rendering
 
-The [SpaceX Flight 15 timeline](https://www.spacex.com/launches/starship-flight-15) lists landing burn start at T+22:32:16 and shutdown and catch at T+22:32:34. The edit begins six seconds before ignition. The three vehicle and tower references and the two broadcast screenshots guided the design. The readouts are estimates. Speed follows the modeled center trajectory, altitude follows a nominal engine datum and G-force approximates vertical support and deceleration. No flight telemetry or webcast sound is embedded.
+**Blender scene.** The build generates `Ship42.blend` with 1,980 frames at 60 fps, animated cameras and arms, tile courses, steel materials and three emissive engine proxies. For a full Cycles render, set a new output path, adjust samples and choose **Render Animation**.
 
-Open Ship42.blend for the editable Cycles animation. Its 1,980 frames have an animated camera, catch arms, tile courses, steel materials and three emissive engine proxies. The standalone Blender scene uses its own world and terrain materials. For an offline beauty render, raise samples as needed in Cycles and use Render Animation with a new output path.
+**4K cinematic.** Run `bash render.sh` for the hybrid render. Metal projects 13 Cycles lighting views onto the moving geometry. The close tower view uses a 4K lighting image and the others use 1536 × 864 images. Metal renders geometry at 4K each frame and adds clouds, exhaust, atmospheric effects and gauges. Lighting can shift between views. Interactive cameras use real-time shading.
 
-Run `bash render.sh` for the hybrid movie. It uses 13 Cycles camera renders reprojected onto the moving mesh in Metal. The close tower view uses a 4K lighting image and the others use 1536 × 864 images. The movie renders geometry at 4K on every frame. The Metal pass handles clouds, animated exhaust, atmospheric effects and gauges. Interactive viewpoints use real-time shading to avoid stretching camera projections. The movie and replay use the generated stereo mix. Geometry, coastal terrain, material response, engine effects and kinematics are approximate. Lighting can shift between projection views.
+## Reconstruction notes
+
+The edit starts at T+22:32:10. The [Flight 15 timeline](https://www.spacex.com/launches/starship-flight-15) informed the landing burn and catch timing. The vehicle, tower, terrain and motion are approximations based on reference imagery.
+
+The readouts are simulated. Speed follows the modeled trajectory, altitude uses an engine reference point and G-force estimates vertical support and deceleration. The cinematic and replay use generated stereo audio.
