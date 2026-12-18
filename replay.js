@@ -47,8 +47,9 @@ canvas.onpointerup=canvas.onpointercancel=e=>fingers.delete(e.pointerId)
 function scale(s){if(!mode)camera(1);if(mode===1)dist=T.MathUtils.clamp(dist*s,8,900);else zoom=T.MathUtils.clamp(zoom*s,.14,1.25)}
 canvas.onpointermove=e=>{let old=fingers.get(e.pointerId);if(!old)return;if(!mode)camera(1);fingers.set(e.pointerId,[e.clientX,e.clientY]);if(fingers.size>1){let [a,b]=fingers.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)scale(pinch/d);pinch=d;return}az-=(e.clientX-old[0])*.007;el=T.MathUtils.clamp(el+(mode===1?1:-1)*(e.clientY-old[1])*.007,-1.5,1.5)}
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(e.deltaY*.0015))}
-function sync(){audio.currentTime=t;if(playing&&!audio.muted)audio.play().catch(()=>{});else audio.pause();$('#pause').textContent=playing?'Pause':'Play'}
-audio.muted=true;$('#mute').onclick=()=>{audio.muted=!audio.muted;$('#mute').textContent=audio.muted?'Sound off':'Sound on';sync()}
+function icon(selector,on,label){let b=$(selector);b.dataset.on=String(on);b.title=label;b.setAttribute('aria-label',label)}
+function sync(){audio.currentTime=t;if(playing&&!audio.muted)audio.play().catch(()=>{});else audio.pause();icon('#pause',playing,playing?'Pause':'Play')}
+audio.muted=true;$('#mute').onclick=()=>{audio.muted=!audio.muted;icon('#mute',!audio.muted,audio.muted?'Unmute':'Mute');sync()}
 $('#pause').onclick=()=>{playing=!playing;sync()};slider.oninput=()=>{t=+slider.value;sync()};$('#catchBtn').onclick=()=>{t=20;playing=true;sync()}
 function draw(now){
 if(!running)return
