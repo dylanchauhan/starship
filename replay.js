@@ -91,7 +91,7 @@ let d=center.clone().sub(cam.position).normalize(),p=T.MathUtils.clamp(Math.asin
 target=cam.position.clone().add(vec(Math.cos(a)*Math.cos(p),Math.sin(a)*Math.cos(p),Math.sin(p)));fov=86*zoom}
 cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position);renderer.render(scene,cam)
 let speed=Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216
-$('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H   ·   '+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
+$('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=445?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
 id=requestAnimationFrame(draw)}
 return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){running=false;cancelAnimationFrame(id);audio.pause()}}
 }
