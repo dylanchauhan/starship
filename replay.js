@@ -47,14 +47,23 @@ buttons.forEach((b,i)=>{
 })
 let fingers=new Map(),pinch=0,hover=null
 let locked=false,notice
+const status=$('#lookStatus')
+function clearNotice(){
+ clearTimeout(notice)
+ status.classList.remove('visible')
+ status.textContent=''
+}
 canvas.addEventListener('click',e=>{
  if(!running||e.pointerType==='touch'||e.pointerType==='pen')return
  locked=!locked
  hover=[e.clientX,e.clientY]
- const status=$('#lookStatus')
  status.textContent=locked?'View locked. Click to unlock.':'View unlocked'
  clearTimeout(notice)
- notice=setTimeout(()=>status.textContent='',1500)
+ status.classList.add('visible')
+ notice=setTimeout(()=>{
+  status.classList.remove('visible')
+  notice=setTimeout(clearNotice,400)
+ },1500)
 })
 canvas.onpointerenter=e=>{if(e.pointerType==='mouse')hover=[e.clientX,e.clientY]}
 canvas.onpointerleave=()=>{hover=null}
@@ -122,5 +131,5 @@ cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProje
 let speed=Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216
 $('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=580?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
 id=requestAnimationFrame(draw)}
-return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){locked=false;clearTimeout(notice);$('#lookStatus').textContent='';running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
+return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){locked=false;clearNotice();running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
 }
