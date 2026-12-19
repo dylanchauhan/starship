@@ -81,9 +81,9 @@ header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-a
 @media(max-width:1160px){header{padding-top:calc(10px + var(--inset))}}
 @media(max-width:400px){.bar{gap:4px;padding-inline:6px}.bar button{padding-inline:5px;font-size:10px}}
 #lookStatus{position:absolute;top:calc(100% + 18px);left:50%;transform:translateX(-50%);background:var(--panel);padding:10px 16px;border-radius:5px;font:400 12px Barlow,sans-serif;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
-#lookStatus{opacity:0;transition:opacity 360ms ease-in-out}
-#lookStatus.visible{opacity:1;transition:opacity 200ms ease-out}
-@media(prefers-reduced-motion:reduce){#lookStatus,#lookStatus.visible{transition:none}}
+#lookStatus,#guide,#guide::backdrop{opacity:0;transition:opacity 360ms ease-in-out}
+#lookStatus.visible,#guide.visible,#guide.visible::backdrop{opacity:1;transition:opacity 200ms ease-out}
+@media(prefers-reduced-motion:reduce){#lookStatus,#lookStatus.visible,#guide,#guide.visible,#guide::backdrop,#guide.visible::backdrop{transition:none}}
 #filmBar{position:absolute;bottom:0;inset-inline:0;padding:48px max(20px,1.6vw) max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#03070de6);color:var(--ink);font:400 15px Barlow,sans-serif;letter-spacing:.065em;font-variant-numeric:tabular-nums}
 #filmBar,.top{transition:opacity .22s}
 #screen.pristine :is(.top,#filmBar){transition:none}
@@ -224,8 +224,24 @@ screen.addEventListener('pointerdown',e=>{if(!e.target.closest('#rates,#more'))m
 function close(){if(document.fullscreenElement===screen)document.exitFullscreen();filmBar.hidden=true;menu(false);wake();session++;v.pause();sim?.stop();screen.hidden=true}
 const guide=$('#guide')
 $('#dismiss').append($('#closeBtn svg').cloneNode(true))
-$('#controls').onclick=()=>guide.showModal()
-$('#dismiss').onclick=()=>guide.close()
+$('#controls').onclick=()=>{
+ guide.showModal()
+ // Establish the transparent first frame before starting the transition.
+ void guide.offsetWidth
+ guide.classList.add('visible')
+}
+async function dismissGuide(){
+ if(!guide.classList.contains('visible'))return
+ guide.classList.remove('visible')
+ // Keep focus and keyboard input inside the modal until the fade finishes.
+ await Promise.allSettled(guide.getAnimations().map(animation=>animation.finished))
+ if(guide.open&&!guide.classList.contains('visible'))guide.close()
+}
+$('#dismiss').onclick=dismissGuide
+guide.oncancel=event=>{
+ event.preventDefault()
+ dismissGuide()
+}
 $('#closeBtn').onclick=close
 onkeydown=e=>{
  if(screen.hidden||guide.open)return
