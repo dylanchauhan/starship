@@ -41,7 +41,7 @@ button:hover,button.active{background:white;color:#081018}
 #screen:has(.loading) video{visibility:hidden}
 header,.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.15vw,env(safe-area-inset-right))}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px}
-#stats{white-space:nowrap;grid-area:1/2;font-size:min(19.5px,2vw)}
+#stats{white-space:nowrap;grid-area:1/2;font-size:min(26.325px,2.7vw)}
 #view{grid-area:1/1;flex-wrap:nowrap}
 #view[hidden]+#stats{display:none}
 #closeBtn{grid-area:1/3}
@@ -51,18 +51,22 @@ header,.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.1
  #view button{font-size:clamp(10px,1.4vw,13px);padding:10px clamp(4px,calc(2vw - 9px),12px);white-space:nowrap}
  #stats{letter-spacing:.025em}
 }
-@media(max-width:710px){
+@media(min-width:741px) and (max-width:1160px){
+ #view{gap:3px}
+ #view button{font-size:clamp(10px,1.23vw,13px);padding-inline:clamp(3px,calc(2vw - 12px),11px);letter-spacing:.05em}
+}
+@media(max-width:740px){
  #view{display:grid;grid-template-columns:auto auto;justify-content:start;gap:3px}
  #view button{padding:7px 5px;font-size:10px}
- #stats{font-size:2.65vw}
+ #stats{font-size:3.45vw}
 }
-@media(max-width:540px){
+@media(max-width:580px){
  #view button[data-key]{width:clamp(27px,7vw,36px);height:clamp(27px,7vw,36px);padding:0;font-size:0}
  #view button:before{content:attr(data-key);font-size:13px}
  #stats{font-size:min(15px,3.55vw);letter-spacing:0}
 }
-@media(max-width:445px){
- #stats{white-space:pre-line;line-height:1.45;font-size:min(16px,4.5vw)}
+@media(max-width:580px){
+ #stats{white-space:pre-line;line-height:1.45;font-size:min(21.6px,5.6vw)}
 }
 @media(max-width:480px){.bar input{width:auto;flex:1;min-width:50px}.row button{padding:0 12px;font-size:12px;gap:9px}header{gap:4px}nav{gap:3vw}#view button{font-size:10px;padding:10px 6px}.top{gap:3px}}
 .bar{flex-wrap:nowrap}
@@ -76,10 +80,43 @@ header,.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.1
 header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-area-inset-left)) + var(--inset)) calc(max(8px,1.15vw,env(safe-area-inset-right)) + var(--inset));padding-top:calc(18px + var(--inset))}
 @media(max-width:1160px){header{padding-top:calc(10px + var(--inset))}}
 @media(max-width:400px){.bar{gap:4px;padding-inline:6px}.bar button{padding-inline:5px;font-size:10px}}
+#lookStatus{position:absolute;top:16%;left:50%;transform:translateX(-50%);background:var(--panel);padding:10px 16px;border-radius:5px;font:400 12px Barlow,sans-serif;letter-spacing:.09em;text-transform:uppercase;white-space:nowrap;pointer-events:none}
+#lookStatus:empty{display:none}
+#filmBar{position:absolute;bottom:0;inset-inline:0;padding:48px max(12px,1.6vw) max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#03070de6);color:var(--ink);font:400 15px Barlow,sans-serif;letter-spacing:.065em;font-variant-numeric:tabular-nums}
+#filmBar,.top{transition:opacity .22s}
+#screen.idle :is(.top,#filmBar){opacity:0;pointer-events:none}
+#screen.idle video{cursor:none}
+.transport{display:flex;align-items:center;gap:6px}
+.transport button{display:grid;place-items:center;border:0;border-radius:50%;width:42px;height:42px;padding:0}
+.transport button:hover,.transport button:focus-visible{background:#ffffff25;color:white}
+#elapsed{margin-right:auto;white-space:nowrap}
+#filmBar input{appearance:none;-webkit-appearance:none;display:block;cursor:pointer;margin:0;height:20px;background:linear-gradient(to right,var(--ink) var(--fill,0%),#ffffff50 0) center/100% 3px no-repeat}
+#filmBar input::-webkit-slider-thumb{appearance:none;background:var(--ink);width:10px;height:10px;border-radius:50%}
+#filmBar input::-moz-range-thumb{background:var(--ink);width:10px;height:10px;border:none;border-radius:50%}
+#filmTime{width:100%}
+#level{width:clamp(48px,7vw,110px)}
+#rates{position:absolute;bottom:80px;right:2vw;background:var(--panel);border:1px solid #ffffff45;border-radius:6px;padding:5px}
+#rates button{display:block;width:100%;border:0;padding:10px 22px}
+#rates button[aria-pressed=true]{background:#ffffff24}
+#filmPlay[data-on=true] .play,#filmPlay[data-on=false] .pause,#filmSound[data-on=true] .silent,#filmSound[data-on=false] .waves{display:none}
+@media(max-width:460px){.transport{gap:2px}.transport button{width:34px;height:38px}#filmBar{font-size:12px;letter-spacing:.03em}#level{width:12vw}}
 </style></head>
 <body><main><header><h1>Starship Flight 15</h1><nav><span>Dylan Chauhan</span><a href="https://github.com/dylanchauhan/starship">GitHub</a></nav></header>
 <div class="row"><button id="start">Explore in 3D<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button><button id="watch">Watch 4K<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button></div>
 <img src="catch.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"></main><div id="screen" hidden><div class="top"><div id="view"><button data-key="1" aria-label="Film">Film</button><button data-key="2" aria-label="Orbit">Orbit</button><button data-key="3" aria-label="Tower">Tower</button><button data-key="4" aria-label="Ride arm">Ride arm</button></div><div id="stats"></div><button id="closeBtn" aria-keyshortcuts="Escape" data-on="false" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 5L19 19M19 5L5 19"/></svg></button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><button id="controls" aria-haspopup="dialog" aria-controls="guide">Controls</button><button id="pause" data-on="false" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3L21 12 6 21Z"/><path class="pause" d="M5.75 4h3.5v16h-3.5ZM14.75 4h3.5v16h-3.5Z"/></svg></button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute" data-on="false" aria-label="Unmute" title="Unmute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="line waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="line silent" d="M16 9L22 15M22 9L16 15"/></svg></button><button id="catchBtn">Catch</button></div>
+<div id="lookStatus" role="status"></div>
+<div id="filmBar" hidden>
+ <div class="transport">
+  <button id="filmPlay" aria-label="Play"></button>
+  <span id="elapsed">0:00 / 0:33</span>
+  <button id="filmSound" aria-label="Mute"></button>
+  <input type="range" id="level" min="0" max="1" step=".01" value="1" aria-label="Volume">
+  <button id="expand" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path class="line" d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/></svg></button>
+  <button id="more" aria-label="Playback speed" aria-expanded="false" aria-controls="rates"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
+ </div>
+ <input id="filmTime" type="range" min="0" max="33" value="0" step=".01" aria-label="Cinematic time">
+ <div id="rates" hidden></div>
+</div>
 <dialog id="guide" aria-labelledby="guideTitle">
 <h2><span id="guideTitle">Controls</span><button id="dismiss" aria-label="Close controls" title="Close (Esc)" autofocus></button></h2>
 <dl>
@@ -87,6 +124,7 @@ header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-a
 <dt>Orbit</dt><dd>2</dd>
 <dt>Tower</dt><dd>3</dd>
 <dt>Ride arm</dt><dd>4</dd>
+<dt>Lock / unlock view</dt><dd>Click scene</dd>
 <dt>Play / pause</dt><dd>Space</dd>
 <dt>Mute / unmute</dt><dd>M</dd>
 <dt>Skip 5 seconds</dt><dd>← / →</dd>
@@ -98,15 +136,94 @@ header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-a
 </dialog></div>
 <script type="module">
 const $=s=>document.querySelector(s), screen=$('#screen'),v=$('video'),c=$('canvas'),bar=$('.bar'),view=$('#view'),msg=$('#msg');let sim,url,session=0;
-function close(){session++;v.pause();sim?.stop();screen.hidden=true}
+const filmBar=$('#filmBar'),play=$('#filmPlay'),sound=$('#filmSound'),timeline=$('#filmTime'),level=$('#level'),expand=$('#expand'),rates=$('#rates')
+play.append($('#pause svg').cloneNode(true))
+sound.append($('#mute svg').cloneNode(true))
+v.controls=false
+let timer
+function menu(show){
+ rates.hidden=!show
+ $('#more').setAttribute('aria-expanded',String(show))
+}
+function wake(){
+ clearTimeout(timer)
+ screen.classList.remove('idle')
+ if(!filmBar.hidden&&!v.paused&&rates.hidden)timer=setTimeout(()=>{
+  if(!v.paused&&!filmBar.hidden&&rates.hidden&&!screen.querySelector(':focus-visible')&&!filmBar.matches(':hover'))screen.classList.add('idle')
+ },2600)
+}
+for(const event of ['pointermove','pointerdown','focusin'])screen.addEventListener(event,wake)
+function label(button,text){button.title=text;button.setAttribute('aria-label',text)}
+function fill(input){input.style.setProperty('--fill',100*input.value/input.max+'%')}
+function clock(seconds){return Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')}
+function tick(){
+ timeline.max=v.duration||33
+ timeline.value=v.currentTime
+ fill(timeline)
+ $('#elapsed').textContent=clock(v.currentTime)+' / '+clock(+timeline.max)
+ timeline.setAttribute('aria-valuetext',$('#elapsed').textContent)
+}
+function refresh(){
+ play.dataset.on=String(!v.paused)
+ label(play,v.paused?'Play':'Pause')
+ const audible=!v.muted&&v.volume>0
+ sound.dataset.on=String(audible)
+ label(sound,audible?'Mute':'Unmute')
+ level.value=audible?v.volume:0
+ fill(level)
+ wake()
+}
+for(const event of ['play','pause','ended','volumechange'])v.addEventListener(event,refresh)
+for(const event of ['loadedmetadata','timeupdate','seeked'])v.addEventListener(event,tick)
+timeline.oninput=()=>{v.currentTime=+timeline.value;tick()}
+level.oninput=()=>{v.volume=+level.value;v.muted=!v.volume;refresh()}
+sound.onclick=()=>{if(!v.volume){v.volume=1;v.muted=false}else v.muted=!v.muted;refresh()}
+play.onclick=v.onclick=()=>{if(v.paused)v.play().catch(refresh);else v.pause()}
+expand.onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen()
+  else if(screen.requestFullscreen)await screen.requestFullscreen()
+  else v.webkitEnterFullscreen?.()
+ }catch{v.webkitEnterFullscreen?.()}
+}
+document.onfullscreenchange=()=>{
+ label(expand,document.fullscreenElement?'Exit fullscreen':'Fullscreen')
+ expand.querySelector('path').setAttribute('d',document.fullscreenElement?'M9 4V9H4 M20 9H15V4 M15 20V15H20 M4 15H9V20':'M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15')
+ wake()
+}
+for(const speed of [.5,.75,1,1.25,1.5,2]){
+ const button=document.createElement('button')
+ button.textContent=speed+'×'
+ button.setAttribute('aria-pressed',String(speed===1))
+ button.onclick=()=>{
+  v.playbackRate=speed
+  for(const b of rates.children)b.setAttribute('aria-pressed',String(b===button))
+  menu(false);$('#more').focus();wake()
+ }
+ rates.append(button)
+}
+$('#more').onclick=()=>{menu(rates.hidden);wake()}
+screen.addEventListener('pointerdown',e=>{if(!e.target.closest('#rates,#more'))menu(false)})
+function close(){if(document.fullscreenElement===screen)document.exitFullscreen();filmBar.hidden=true;menu(false);wake();session++;v.pause();sim?.stop();screen.hidden=true}
 const guide=$('#guide')
 $('#dismiss').append($('#closeBtn svg').cloneNode(true))
 $('#controls').onclick=()=>guide.showModal()
 $('#dismiss').onclick=()=>guide.close()
 $('#closeBtn').onclick=close
-onkeydown=e=>{if(e.key==='Escape'&&!guide.open)close()}
+onkeydown=e=>{
+ if(screen.hidden||guide.open)return
+ if(e.key==='Escape'){if(!rates.hidden){menu(false);wake()}else if(!document.fullscreenElement)close();return}
+ if(filmBar.hidden||e.altKey||e.metaKey||e.ctrlKey)return
+ wake()
+ if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();play.click()}
+ if(e.key.toLowerCase()==='m')sound.click()
+ if(e.key.toLowerCase()==='f')expand.click()
+ if(e.target!==level&&['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();v.currentTime=Math.max(0,Math.min(+timeline.max,v.currentTime+(e.key==='ArrowLeft'?-5:5)))
+ }
+}
 async function open(mode){let id=++session;screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=7')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(mode){sim??=await (await import('./replay.js?v=8')).init();if(id!==session)return;sim.start();msg.textContent='';return}
 if(!url){
  const sizes=Array(8).fill(0),parts=[],queue=[0,1,2,3,4,5,6,7]
  async function worker(){
@@ -135,7 +252,7 @@ if(!url){
  await Promise.all([worker(),worker(),worker()])
  if(id!==session)return
  url=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}));v.src=url}
-if(id!==session)return;msg.classList.remove('loading');msg.textContent='';v.currentTime=0;v.play().catch(()=>{})
+if(id!==session)return;msg.classList.remove('loading');msg.textContent='';v.currentTime=0;filmBar.hidden=false;refresh();tick();v.play().catch(refresh)
 }catch(e){if(session!==id)return;session++;msg.classList.remove("loading");console.error(e);msg.textContent=mode?'3D requires WebGL 2. Try the 4K film or another browser.':'Could not load the film. Close and try again.'}}
 $('#start').onclick=()=>open(true);$('#watch').onclick=()=>open(false)
 </script></body></html>

@@ -1,6 +1,6 @@
 import * as T from './three.module.min.js'
 export async function init(){
-const $=s=>document.querySelector(s),canvas=$('canvas'),slider=$('input'),audio=new Audio('sound.m4a'),renderer=new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.12,26000),vec=(...a)=>new T.Vector3(...a)
+const $=s=>document.querySelector(s),canvas=$('canvas'),slider=$('.bar input'),audio=new Audio('sound.m4a'),renderer=new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.12,26000),vec=(...a)=>new T.Vector3(...a)
 cam.up.set(0,0,1);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65))
 let r=await fetch('flight.gz'),buf=await r.arrayBuffer()
 if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -46,6 +46,16 @@ buttons.forEach((b,i)=>{
  b.onclick=()=>camera(i)
 })
 let fingers=new Map(),pinch=0,hover=null
+let locked=false,notice
+canvas.addEventListener('click',e=>{
+ if(!running||e.pointerType==='touch'||e.pointerType==='pen')return
+ locked=!locked
+ hover=[e.clientX,e.clientY]
+ const status=$('#lookStatus')
+ status.textContent=locked?'View locked · Click to unlock':'View unlocked'
+ clearTimeout(notice)
+ notice=setTimeout(()=>status.textContent='',1500)
+})
 canvas.onpointerenter=e=>{if(e.pointerType==='mouse')hover=[e.clientX,e.clientY]}
 canvas.onpointerleave=()=>{hover=null}
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,[e.clientX,e.clientY]);pinch=0}
@@ -56,7 +66,7 @@ canvas.onpointermove=e=>{
  const mouse=e.pointerType==='mouse',point=[e.clientX,e.clientY]
  const old=mouse?hover:fingers.get(e.pointerId)
  if(mouse)hover=point
- if(!old)return
+ if(!old||(mouse&&locked))return
  if(fingers.has(e.pointerId))fingers.set(e.pointerId,point)
  if(fingers.size>1){
   const [a,b]=fingers.values(),d=Math.hypot(a[0]-b[0],a[1]-b[1])
@@ -110,7 +120,7 @@ let d=center.clone().sub(cam.position).normalize(),p=T.MathUtils.clamp(Math.asin
 target=cam.position.clone().add(vec(Math.cos(a)*Math.cos(p),Math.sin(a)*Math.cos(p),Math.sin(p)));fov=86*zoom}
 cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position);renderer.render(scene,cam)
 let speed=Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216
-$('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=445?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
+$('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=580?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
 id=requestAnimationFrame(draw)}
-return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
+return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){locked=false;clearTimeout(notice);$('#lookStatus').textContent='';running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
 }
