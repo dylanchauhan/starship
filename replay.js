@@ -52,9 +52,9 @@ canvas.addEventListener('click',e=>{
  locked=!locked
  hover=[e.clientX,e.clientY]
  const status=$('#lookStatus')
- status.textContent=locked?'View locked · Click to unlock':'View unlocked'
+ status.textContent=locked?'View locked. Click to unlock.':''
  clearTimeout(notice)
- notice=setTimeout(()=>status.textContent='',1500)
+ if(locked)notice=setTimeout(()=>status.textContent='',1500)
 })
 canvas.onpointerenter=e=>{if(e.pointerType==='mouse')hover=[e.clientX,e.clientY]}
 canvas.onpointerleave=()=>{hover=null}
