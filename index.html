@@ -275,7 +275,7 @@ async function open(mode){
  screen.classList.toggle('pristine',!mode)
  screen.classList.toggle('idle',!mode)
  screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=12')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(mode){sim??=await (await import('./replay.js?v=84131903829a')).init();if(id!==session)return;sim.start();msg.textContent='';return}
 if(!url){
  const sizes=Array(8).fill(0),parts=[],queue=[0,1,2,3,4,5,6,7]
  async function worker(){
