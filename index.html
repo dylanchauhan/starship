@@ -228,6 +228,7 @@ const guide=$('#guide')
 $('#dismiss').append($('#closeBtn svg').cloneNode(true))
 $('#controls').onclick=()=>{
  guide.showModal()
+ sim?.syncPlayback()
  // Establish the transparent first frame before starting the transition.
  void guide.offsetWidth
  guide.classList.add('visible')
@@ -237,7 +238,10 @@ async function dismissGuide(){
  guide.classList.remove('visible')
  // Keep focus and keyboard input inside the modal until the fade finishes.
  await Promise.allSettled(guide.getAnimations().map(animation=>animation.finished))
- if(guide.open&&!guide.classList.contains('visible'))guide.close()
+ if(guide.open&&!guide.classList.contains('visible')){
+  guide.close()
+  sim?.syncPlayback()
+ }
 }
 $('#dismiss').onclick=dismissGuide
 guide.addEventListener('click',event=>{
@@ -271,7 +275,7 @@ async function open(mode){
  screen.classList.toggle('pristine',!mode)
  screen.classList.toggle('idle',!mode)
  screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=11')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(mode){sim??=await (await import('./replay.js?v=12')).init();if(id!==session)return;sim.start();msg.textContent='';return}
 if(!url){
  const sizes=Array(8).fill(0),parts=[],queue=[0,1,2,3,4,5,6,7]
  async function worker(){

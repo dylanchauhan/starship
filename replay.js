@@ -90,7 +90,16 @@ canvas.onpointermove=e=>{
 }
 canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(e.deltaY*.0015))}
 function icon(selector,on,label){let b=$(selector);b.dataset.on=String(on);b.title=label+(selector==='#pause'?' (Space)':' (M)');b.setAttribute('aria-label',label)}
-function sync(){audio.currentTime=t;if(playing&&!audio.muted)audio.play().catch(()=>{});else audio.pause();icon('#pause',playing,playing?'Pause':'Play')}
+// Opening Controls temporarily suspends the clock without changing the user's play setting.
+const guide=$('#guide')
+function isPlaying(){return running&&playing&&!guide.open}
+function sync(){
+ const active=isPlaying()
+ audio.currentTime=t
+ if(active&&!audio.muted)audio.play().catch(()=>{})
+ else audio.pause()
+ icon('#pause',active,active?'Pause':'Play')
+}
 audio.muted=true;$('#mute').onclick=()=>{audio.muted=!audio.muted;icon('#mute',!audio.muted,audio.muted?'Unmute':'Mute');sync()}
 $('#pause').onclick=()=>{playing=!playing;sync()};slider.oninput=()=>{t=+slider.value;sync()};$('#catchBtn').onclick=()=>{t=20;playing=true;sync()}
 $('#pause').setAttribute('aria-keyshortcuts','Space')
@@ -115,7 +124,7 @@ window.addEventListener('keydown',e=>{
 })
 function draw(now){
 if(!running)return
-if(playing){t=(t+Math.min(.15,(now-prev)/1000))%33;if(!audio.muted&&Math.abs(audio.currentTime-t)>.27)sync()}prev=now;slider.value=t
+if(isPlaying()){t=(t+Math.min(.15,(now-prev)/1000))%33;if(!audio.muted&&Math.abs(audio.currentTime-t)>.27)sync()}prev=now;slider.value=t
 let i=Math.min(1979,Math.floor(t*60))*32,u=j=>motion[i+j],v=j=>vec(u(j),u(j+1),u(j+2)),center=v(16)
 objects[1].position.copy(center);objects[1].rotation.y=Math.atan2(u(20),u(22))
 for(let j of [2,3]){let sign=j===2?1:-1;objects[j].position.set(-16,5*sign,126.7*0+u(29)*.55);objects[j].rotation.z=sign*u(28)}
@@ -131,5 +140,5 @@ cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProje
 let speed=Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216
 $('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=580?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
 id=requestAnimationFrame(draw)}
-return {start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){locked=false;clearNotice();running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
+return {syncPlayback:sync,start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){locked=false;clearNotice();running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
 }
