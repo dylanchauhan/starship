@@ -1,14 +1,15 @@
 # Starship Flight 15
 
-[**Explore in 3D or watch in 4K**](https://dylanchauhan.github.io/starship/) · [ChatGPT Sites mirror](https://starship-flight-15.creamyblossom5.chatgpt.site/)
+[**Explore in 3D · Watch in 4K**](https://dylanchauhan.github.io/starship/)　[Mirror](https://starship-flight-15.creamyblossom5.chatgpt.site/)
 
-Follow Ship 42 through the final 33 seconds of descent. Orbit the ship, watch from the tower, or ride the moving catch arm. For a quick look at the catch, open **Explore in 3D**, press **4**, then **C**.
+[![Ship 42 approaching the catch tower in a 33-second reconstruction](https://dylanchauhan.github.io/starship/catch.jpg)](https://dylanchauhan.github.io/starship/)
 
-![Ship 42 approaching the tower in the simulated Flight 15 sequence](frames.jpg)
+Ship 42’s final 33 seconds, reconstructed from four camera angles. Press **4** then **C** in 3D to ride the catch arm.
 
-## Browser controls
+<details>
+<summary>Controls</summary>
 
-Move the pointer to look around in Orbit, Tower or Ride Arm. On a touchscreen, drag instead. Scroll or pinch to zoom. Film follows the edited camera sequence.
+Move the pointer to look around. Click the scene once to lock your view and again to unlock it. Scroll to zoom. On touchscreens, drag and pinch.
 
 | Key | Action |
 | --- | --- |
@@ -20,7 +21,10 @@ Move the pointer to look around in Orbit, Tower or Ride Arm. On a touchscreen, d
 | R | Restart |
 | Esc | Close the controls panel or exit the player |
 
-The [web player source](https://github.com/dylanchauhan/starship/tree/gh-pages) lives on the `gh-pages` branch. The desktop build and rendering tools are below.
+</details>
+
+<details>
+<summary>Mac build and rendering</summary>
 
 ## Build the Mac app
 
@@ -66,3 +70,7 @@ The tower views follow the vehicle. Drag to offset the view and scroll to zoom. 
 The edit starts at T+22:32:10. The [Flight 15 timeline](https://www.spacex.com/launches/starship-flight-15) informed the landing burn and catch timing. The vehicle, tower, terrain and motion are approximations based on reference imagery.
 
 The readouts are simulated. Speed follows the modeled trajectory, altitude uses an engine reference point and G-force estimates vertical support and deceleration. The cinematic and replay use generated stereo audio.
+
+</details>
+
+[Web player source](https://github.com/dylanchauhan/starship/tree/gh-pages)
