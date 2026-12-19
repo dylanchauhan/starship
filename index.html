@@ -240,6 +240,13 @@ async function dismissGuide(){
  if(guide.open&&!guide.classList.contains('visible'))guide.close()
 }
 $('#dismiss').onclick=dismissGuide
+guide.addEventListener('click',event=>{
+ // Backdrop clicks target the dialog too, so exclude its padding and contents.
+ if(event.target!==guide)return
+ const {left,right,top,bottom}=guide.getBoundingClientRect()
+ const {clientX:x,clientY:y}=event
+ if(x<left||x>right||y<top||y>bottom)dismissGuide()
+})
 guide.oncancel=event=>{
  event.preventDefault()
  dismissGuide()
