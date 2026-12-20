@@ -1,6 +1,6 @@
 # Starship Flight 15
 
-[**Explore in 3D · Watch in 4K**](https://dylanchauhan.github.io/starship/)　[Mirror](https://starship-flight-15.creamyblossom5.chatgpt.site/)
+[**Explore in 3D · Watch in 4K**](https://dylanchauhan.github.io/starship/)
 
 [![Ship 42 approaching the catch tower in a 33-second reconstruction](https://dylanchauhan.github.io/starship/catch.jpg)](https://dylanchauhan.github.io/starship/)
 
