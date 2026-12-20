@@ -1,16 +1,323 @@
 import * as T from './three.module.min.js'
-export async function init(){
+export async function init(output=null){
 const $=s=>document.querySelector(s),canvas=$('canvas'),slider=$('.bar input'),audio=new Audio('sound.m4a'),renderer=new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.12,26000),vec=(...a)=>new T.Vector3(...a)
 cam.up.set(0,0,1);const ceiling=()=>Math.min(devicePixelRatio,2,Math.sqrt(8294400/(innerWidth*innerHeight)))
-let quality=ceiling(),budgetStart=0,frames=0,shadowFrame=-1
-renderer.setPixelRatio(quality)
+let quality=output?1:ceiling(),budgetStart=0,frames=0,shadowFrame=-1
+// Resizing WebGL clears its backbuffer. Only resize immediately before drawing,
+// never after rendering. Measure the actual pixel dimensions on both axes.
+function prepareFrame(){
+ const w=output?.width||Math.max(innerWidth,1),h=output?.height||Math.max(innerHeight,1)
+ if(!output)quality=Math.min(quality,ceiling())
+ if(canvas.width!==Math.floor(w*quality)||canvas.height!==Math.floor(h*quality)){
+  renderer.setDrawingBufferSize(w,h,quality)
+ }
+ return w/h
+}
 let r=await fetch('flight.gz'),buf=await r.arrayBuffer()
 if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 const motion=new Float32Array(buf,0,1980*32),data=new DataView(buf,1980*128),groups=[0,1,2,3].map(()=>({p:[],n:[],m:[]}))
 for(let i=0;i<data.byteLength;i+=18){let g=groups[data.getUint8(i+17)];for(let j=0;j<3;j++){g.p.push(data.getFloat32(i+4*j,true));g.n.push(data.getInt8(i+12+j)/127)}g.m.push(data.getUint8(i+15),data.getUint8(i+16)*.01)}
-// World space is Z-up. Keep sky, terrain, and specular response in one color space.
+// Batch small fittings into the existing four meshes, in metres.
+const boxMesh=new T.BoxGeometry(), pipeMesh=new T.CylinderGeometry(1,1,1,10)
+const up=vec(0,1,0),rot=new T.Quaternion(),pos=vec(),norm=vec()
+function part(id,geo,center,size,rotation,shade,kind=0){
+ const {position,normal}=geo.attributes,g=groups[id]
+ for(const j of geo.index.array){
+  pos.fromBufferAttribute(position,j).multiply(size).applyQuaternion(rotation).add(center)
+  norm.fromBufferAttribute(normal,j).applyQuaternion(rotation)
+  g.p.push(pos.x,pos.y,pos.z);g.n.push(norm.x,norm.y,norm.z);g.m.push(kind,shade)
+ }
+}
+const box=(id,x,y,z,a,b,c,l=1,m=0,angle=0)=>part(id,boxMesh,vec(x,y,z),vec(a,b,c),rot.setFromAxisAngle(vec(0,0,1),angle),l,m)
+function pipe(id,a,b,r,l=1,m=0){
+ const delta=b.clone().sub(a)
+ part(id,pipeMesh,a.clone().lerp(b,.5),vec(r,delta.length(),r),rot.setFromUnitVectors(up,delta.normalize()),l,m)
+}
+const polar=(a,r,z)=>vec(Math.cos(a)*r,Math.sin(a)*r,z)
+for(const sign of [-1,1]){
+ // Actuator covers, harness clips, inspection fittings and hinge lines.
+ for(const a of [1.71,2.53,2.65,3.07]){
+  let A=sign*a
+  pipe(1,polar(A,4.52,a>3?1.45:1),polar(A,4.52,32),.048,1,3)
+  for(let j=a>3?1.45:1;j<32;j+=1.82){
+   const p=polar(A,4.56,j)
+   box(1,p.x,p.y,j,.09,.22,.09,.7,0,A)
+  }
+ }
+ for(const z of [2,5,9,14,19,23,31,33,38]){
+  const a=sign*(z>31?2.65:2.39),r=z>36?4.49:4.52
+  pipe(1,polar(a,r-.08,z),polar(a,r+.04,z),.21,1.48)
+  pipe(1,polar(a,r+.04,z),polar(a,r+.06,z),.155,.29)
+ }
+ for(let j=0;j<12;j++){
+  const y=sign*(4.5+j*.34)
+  pipe(1,vec(-.24,y,1.1),vec(-.24,y,12.85-j*.42),.028,.92)
+ }
+ const id=sign>0?2:3
+ for(let j=0;j<24;j++){
+  const x=j-15.5
+  box(id,x,sign*6.2,126.82,.93,1.62,.11,.8)
+  box(id,x,sign*7.22,126.38,.18,.15,.62,1.35)
+  if(j%4===0)box(id,x,sign*7.25,127,.24,.17,.09,1,6)
+ }
+ for(let j=0;j<5;j++)pipe(id,vec(-15,sign*(5.4+.32*j),121),vec(-4,sign*(5.4+.32*j),126.4),.083,.65)
+ for(let j=0;j<45;j++)box(0,-31.8+.355*j,sign*8.06,142,.092,.14,6,.86)
+ for(let j=0;j<10;j++){
+  const z=14*j
+  for(let k=0;k<17;k++){
+   box(0,-24+sign*5,-5+.58*k,z+.4+.41*k,1.9,.62,.105,1.26)
+   box(0,-24+sign*5,5-.58*k,z+7.4+.41*k,1.9,.62,.105,1.26)
+  }
+  for(let k=0;k<4;k++)box(0,-30+4*k,sign*7.9,z+1.25,.14,.18,2.46,1.32)
+ }
+ for(let k=0;k<6;k++)pipe(0,vec(-30+k*.46,sign*5.8,0),vec(-30+k*.46,sign*5.8,139),.16,1.3)
+}
+for(let j=0;j<6;j++){
+ const a=j*Math.PI/3,r=j%2?2.94:1.14,R=j%2?1.32:.7
+ for(let k=0;k<7;k++){
+  const z=.12+k*.28
+  pipe(1,polar(a,r,z),polar(a,r,z+.042),R-(R-.35)*z/2.5+.024,1.18)
+ }
+}
+for(let j=0;j<64;j++){
+ const a=j*Math.PI/32
+ pipe(1,polar(a,4.42,0),polar(a,4.42,2.4),.064,.78)
+}
+for(let j=0;j<16;j++)box(0,-32.08,-7.5+j,142,.22,.12,6,.8)
+for(const x of [-31.85,-16.15]){
+ for(let j=0;j<15;j++)box(0,x,j-7,145.61,.056,.06,1.28,1.32)
+ for(const z of [145.5,146.2])box(0,x,0,z,.06,16,.06,1.22)
+}
+// Cryogenic pipe racks, perimeter, floodlights, pressure vessels and supports.
+for(const y of [-145,-82,118,164]){
+ for(let j=0;j<8;j++){
+  const yy=y+.58*j
+  pipe(0,vec(-212,yy,4.5),vec(-45,yy,4.5),.21,1.55)
+  pipe(0,vec(-45,yy,4.5),vec(-45,yy,.25),.21,1.45)
+ }
+ for(let x=-212;x<-44;x+=6){
+  for(const yy of [y-.45,y+4.6])box(0,x,yy,2.2,.23,.23,4.4,.6)
+  box(0,x,y+2,4.15,.25,5.5,.31,.68)
+ }
+}
+for(const y of [-304,307]){
+ box(0,-138,y,2.5,615,.48,5,.69)
+ for(let x=-435;x<170;x+=36){
+  pipe(0,vec(x,y,0),vec(x,y,18),.18,1.3)
+  box(0,x,y,18,2.6,.45,1.24,.55)
+  box(0,x,y-Math.sign(y)*.26,18,2.4,.09,.94,1.7)
+ }
+}
+for(let j=0;j<12;j++){
+ const y=48+j*19
+ pipe(0,vec(18,y,0),vec(18,y,19),2,1.95)
+ pipe(0,vec(18,y,18),vec(18,y,18.28),2.09,1)
+ for(let k=0;k<5;k++)box(0,23+k*.95,y,4.75,.46,11,9.5,.65)
+}
+// Wind-built ridges parallel to the beach. Low-poly relief gives a real silhouette.
+let landscapeSeed=84721
+function rand(){landscapeSeed=(Math.imul(1664525,landscapeSeed)+1013904223)>>>0;return landscapeSeed/4294967296}
+const duneGeo=new T.IcosahedronGeometry(1,0)
+function mound(x,y,z,w,l,h,kind){
+ const g=groups[0],vertices=duneGeo.attributes.position
+ const shade=.74+rand()*.38
+ for(let j=0;j<vertices.count;j+=3){
+  const point=k=>{
+   const X=vertices.getX(k)*w,Y=vertices.getY(k)*l
+   return vec(x+.97*X-.243*Y,y+.243*X+.97*Y,z+h*vertices.getZ(k))
+  }
+  const a=point(j),b=point(j+1),c=point(j+2)
+  const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize()
+  for(const v of [a,b,c]){
+   g.p.push(v.x,v.y,v.z);g.n.push(n.x,n.y,n.z);g.m.push(kind,shade)
+  }
+ }
+}
+for(let j=0;j<540;j++){
+ const y=j*8-2120,x=536-110*Math.sin(y*.00054)+Math.sin(y*.015)*7+rand()*18
+ const X=.97*x-.243*y,Y=.243*x+.97*y
+ const rise=1.7+rand()*3.1
+ mound(X,Y,-.5,15+rand()*12,19+rand()*34,rise,7)
+ for(let k=0;k<4;k++)mound(X-rand()*24,Y+rand()*12,.45,2+rand()*4,3+rand()*6,.65+rand()*1.35,8)
+}
+for(let j=0;j<320;j++){
+ const x=-490+rand()*648,y=-378-.115*x-38*Math.sin(x*.0017)-29-rand()*3
+ mound(x,y,0,1.1+rand()*2.6,1+rand()*2,1+rand(),8)
+}
+// Vehicle bays and service trailers along the east apron.
+for(let j=0;j<18;j++){
+ const x=163+11*(j%2),y=-256+17*Math.floor(j/2)
+ if(j%5===0)continue
+ box(0,x,y,1.92,2.5,10,2.8,1.3+rand()*.55)
+ box(0,x,y-6.5,1.43,2.44,2.7,2.48,1.44)
+ box(0,x,y-6.5,2.03,2.51,2.82,.7,.32)
+ for(const sign of [-1,1]){
+  for(const dy of [-6.6,-3.5,3.8])pipe(0,vec(x+sign*.75,y+dy,.5),vec(x+sign*1.3,y+dy,.5),.5,.23)
+  for(let k=0;k<9;k++)box(0,x+sign*1.26,y+k-4,1.97,.06,.085,2.46,.91)
+ }
+}
+for(let j=0;j<52;j++){
+ const x=-477+12*j
+ for(const y of [-289,-282]){
+  if(rand()<.28)continue
+  box(0,x,y,1.38,10.7,2.5,2.76,.61+.92*rand())
+  box(0,x,y,2.81,10.8,2.58,.12,1.43)
+ }
+}
+for(let j=0;j<16;j++){
+ const x=-428+j*22
+ for(let k=0;k<3;k++)pipe(0,vec(x+k*4,-202,2),vec(x+k*4,-169,2),1.23,1.48)
+ for(const y of [-198,-184,-173])box(0,x+4,y,.58,12,.56,1.15,.76)
+}
+
+// Project the pad geometry into a blurred contact-occlusion map.
+const aoCanvas=document.createElement('canvas')
+aoCanvas.width=aoCanvas.height=1024
+const ctx=aoCanvas.getContext('2d')
+ctx.fillStyle='white';ctx.fillRect(0,0,1024,1024)
+ctx.fillStyle='#444';const ground=groups[0].p
+for(let i=0;i<ground.length;i+=9){
+ if(ground[i+2]>35)continue
+ ctx.beginPath()
+ for(let j=i;j<i+9;j+=3)ctx.lineTo(512+(ground[j]+160)*1.4,512-ground[j+1]*1.4)
+ ctx.fill()
+}
+ctx.filter='blur(4px)';ctx.drawImage(aoCanvas,0,0)
+const contact=new T.CanvasTexture(aoCanvas)
+for(const s of [-1,1]){
+ for(let j=0;j<10;j++){
+  for(const x of [-24+s*4.14,-24+s*5.86]){
+   for(const k of [0,1]){
+    const y=k?5:-5,z=14*j+7*k
+    pipe(0,vec(x,y,z),vec(x,-y,z+7),.125,.68)
+    pipe(0,vec(x,y,z+1.35),vec(x,-y,z+8.35),.041,1.34)
+   }
+  }
+  box(0,-24+s*5,5.7,14*j+7,2.1,1.7,.22,.89)
+  box(0,-24+s*5,-5.7,14*j,2.1,1.7,.22,.89)
+ }
+ for(let j=0;j<9;j++){
+  const x=-32+2*j
+  box(0,x,7.98*s,138.75,.32,.36,.64,.54)
+  box(0,x,8.1*s,144.79,.42,.25,.19,.47)
+ }
+ for(const z of [139.1,144.83])box(0,-24,s*8.17,z,16,.23,.18,.58)
+ for(const x of [-31,-17])box(0,x,s*7,4.2,3.45,3.45,8.4,1.15)
+ for(let j=0;j<7;j++){
+  if(s===1)break;const y=44+36*j
+  for(const x of [78,144]){
+   for(let k=0;k<4;k++){
+    const yy=y+k*4.6
+    pipe(0,vec(x,yy,2.8),vec(x+18,yy,2.8),2.08,1.76)
+    for(const a of [2,8,16]){
+     pipe(0,vec(x+a,yy,2.8),vec(x+a+.21,yy,2.8),2.14,.86)
+     box(0,x+a,yy,.68,.57,3.1,1.34,.67)
+    }
+    for(const a of [0,18])pipe(0,vec(x+a,yy-2.2,.5),vec(x+a,yy,2.8),.23,1.12)
+   }
+  }
+  if(s===1)break
+ }
+}
+// Leeward details measured by eye against the 9 m cylinder in the rollout and recovery views.
+for(const sign of [-1,1]){
+ const A=sign*2.73
+ const anchor=polar(A,4.55,0)
+ // Fairings terminate in angled covers above the skirt.
+ pipe(1,polar(A,4.48,3.9),polar(A,4.48,9),.34,1,3)
+ for(let i=0;i<4;i++){
+  const h=4.6+1.48*i
+  box(1,anchor.x,anchor.y,h,.63,.63,.085,1.1,0,A)
+ }
+ for(const h of [1.1,4.94,8.66,12.7]){
+  box(1,-.67,sign*4.51,h,1.12,.29,.14,.75)
+  box(1,-.84,sign*4.59,h,.19,.36,.27,1.23)
+ }
+ // Four bent service lines at each aft hinge.
+ for(const h of [2.2,6.5]){
+  for(let j=0;j<4;j++){
+   const y=sign*(4.2-.053*j),z=h+j*.14,x=-1.23-.21*j
+   const path=[vec(-.44,sign*4.58,z),vec(x+.21,y,z),vec(x,y,z+.21),vec(x,y,z+1.12),vec(x+.21,y,z+1.33),vec(-.44,sign*4.58,z+1.33)]
+   for(let i=1;i<path.length;i++)pipe(1,path[i-1],path[i],.049,1,3)
+  }
+ }
+ // Forward hinge actuators, attachment bosses, latch and guide surfaces.
+ for(const z of [42.4,44.55,46.7]){
+  const y=sign*(3.85-(z-42)*.17)
+  pipe(1,vec(-2.24,y-.42*sign,z),vec(-1.69,y+.42*sign,z+.18),.105,.54)
+  box(1,-1.8,y,z,.25,.54,.26,.58)
+ }
+ for(const z of [1.7,3.3,7.15,8.5]){
+  for(let j=0;j<3;j++)pipe(1,vec(-.35,sign*(5.01+j*.45),z),vec(-.18,sign*(5.01+j*.45),z),.085,.48)
+ }
+ for(const z of [3.8,4.4]){
+  const a=sign*3.018,b=polar(a,4.51,z)
+  box(1,b.x,b.y,z,.12,.78,.58,.69,0,a)
+  pipe(1,polar(a,4.56,z),polar(a,4.64,z),.216,1.67)
+  pipe(1,polar(a,4.63,z),polar(a,4.66,z),.146,.32)
+ }
+}
+for(let j=0;j<6;j++){
+ const a=j*Math.PI/3,r=j%2?2.94:1.14,R=j%2?1.32:.7
+ const hub=polar(a,r,0)
+ for(let k=0;k<48;k++){
+  const b=k*Math.PI/24
+  pipe(1,hub.clone().add(polar(b,R,.05)),hub.clone().add(polar(b,R-(R-.35)*.6,1.54)),.016,.71)
+ }
+}
+
+// A tapered ogive above the shoulder, with the same transform on flap roots.
+const hull=groups[1]
+for(let j=0;j<hull.p.length;j+=3){
+ const f=T.MathUtils.smoothstep(hull.p[j+2],39,52)
+ // Keep the panel tips broad while tapering the nose.
+ const span=Math.abs(hull.p[j+1])
+ const flap=T.MathUtils.smoothstep(span,3.94,5.9)*T.MathUtils.smoothstep(hull.p[j+2],41.2,42.)
+ hull.p[j]*=1-.24*f
+ hull.p[j+1]*=1-.24*f+flap*(.24*f+.092)
+}
 const sky=await new T.TextureLoader().loadAsync('sky.jpg')
 sky.wrapS=T.RepeatWrapping
+// Fit diffuse sky irradiance on the six axial directions. Weight texels by
+// solid angle and incident cosine, accumulating in linear light.
+function sampleSky(image){
+ const canvas=document.createElement('canvas')
+ canvas.width=96;canvas.height=24
+ const c=canvas.getContext('2d')
+ c.drawImage(image,0,0,96,24)
+ const pixels=c.getImageData(0,0,96,24).data
+ const axes=Array.from({length:6},()=>vec())
+ const sun=vec()
+ for(let y=0;y<24;y++)for(let x=0;x<96;x++){
+  const a=(.5-(x+.5)/96)*Math.PI*2,b=(23.5-y)*Math.PI/48
+  const d=polar(a,Math.sin(b),Math.cos(b))
+  const i=4*(y*96+x)
+  const rgb=vec(...Array.from(pixels.subarray(i,i+3),v=>(v/255)**2.2))
+  const area=Math.sin(b)*Math.PI/2304
+  for(let j=0;j<6;j++)axes[j].addScaledVector(rgb,area*Math.max(0,d.getComponent(j%3)*(j<3?1:-1)))
+  sun.addScaledVector(d,area*Math.pow(rgb.length()*.577,8))
+ }
+ const scale=.52/Math.max(.05,axes[2].y)
+ for(const face of axes)face.multiplyScalar(scale)
+ return {axes,sun:sun.normalize()}
+}
+const daylight=sampleSky(sky.image)
+// Ink masks wrap with the cylinder. Red stores the X and green the serial.
+const ink=document.createElement('canvas')
+ink.width=1024;ink.height=512
+const pen=ink.getContext('2d')
+pen.fillStyle='#000';pen.fillRect(0,0,1024,512)
+pen.fillStyle='#f00'
+pen.fill(new Path2D('M 35 29 L 230 29 L 517 226 L 325 226 Z M 21 226 Q 430 4 1000 9 Q 516 42 186 226 Z'))
+pen.textAlign='center';pen.fillStyle='#0f0'
+pen.font='bold 54px Arial, sans-serif'
+pen.letterSpacing='6px'
+pen.fillText("DON’T PANIC",512,316,490)
+pen.font='900 206px Arial, sans-serif'
+pen.fillText('S42',512,490,481)
+const markings=new T.CanvasTexture(ink)
+markings.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+
 const pixels=new Uint8Array(512*512)
 let seed=4242
 for(let i=0;i<pixels.length;i++){seed=(Math.imul(1664525,seed)+1013904223)>>>0;pixels[i]=seed>>>24}
@@ -18,17 +325,30 @@ const noise=new T.DataTexture(pixels,512,512,T.RedFormat)
 noise.wrapS=noise.wrapT=T.RepeatWrapping
 noise.magFilter=noise.minFilter=T.LinearFilter;noise.needsUpdate=true
 const lightCam=new T.OrthographicCamera(-105,105,105,-105,1,480)
-lightCam.up.set(0,0,1);lightCam.position.set(95,-128,330);lightCam.lookAt(-10,0,100);lightCam.updateMatrixWorld()
-const mapSize=innerWidth<680?1024:2048
+lightCam.up.set(0,0,1);lightCam.position.copy(daylight.sun).multiplyScalar(273).add(vec(-10,0,100));lightCam.lookAt(-10,0,100);lightCam.updateMatrixWorld()
+const mapSize=output?4096:innerWidth<680?1024:2048
 const shadow=new T.WebGLRenderTarget(mapSize,mapSize,{depthTexture:new T.DepthTexture(mapSize,mapSize)})
 const depthPass=new T.MeshDepthMaterial({side:T.DoubleSide})
-const uniforms={dome:{value:sky},noiseTex:{value:noise},clock:{value:0},fire:{value:0},engine:{value:vec()},shadowTex:{value:shadow.depthTexture},sunMatrix:{value:new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)}}
+const reflection=new T.WebGLCubeRenderTarget(output?256:innerWidth<720?128:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+const capture=new T.CubeCamera(.3,26000,reflection)
+let probeFrame=-1
+const uniforms={skyBasis:{value:daylight.axes},bright:{value:daylight.sun},inkMap:{value:markings},probe:{value:null},padAO:{value:contact},dome:{value:sky},noiseTex:{value:noise},clock:{value:0},flare:{value:0},fire:{value:0},jetAxis:{value:vec()},engine:{value:vec()},shadowTex:{value:shadow.depthTexture},sunMatrix:{value:new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)}}
 const common=`
-uniform sampler2D dome,noiseTex,shadowTex;
+uniform samplerCube probe;
+uniform sampler2D inkMap;
+uniform vec3 skyBasis[6],bright;
+vec3 diffuseSky(vec3 normalDir){
+ vec3 w=normalDir*normalDir;
+ vec3 skyMix=w.x*(normalDir.x>0.?skyBasis[0]:skyBasis[3])
+            +w.y*(normalDir.y>0.?skyBasis[1]:skyBasis[4])
+            +w.z*(normalDir.z>0.?skyBasis[2]:skyBasis[5]);
+ return skyMix+vec3(.152,.139,.124)*(.5-.5*normalDir.z);
+}
+uniform sampler2D padAO,dome,noiseTex,shadowTex;
 uniform mat4 sunMatrix;
-uniform float clock,fire;
-uniform vec3 engine;
-const vec3 haze=vec3(.694,.738,.778);
+uniform float clock,fire,flare;
+uniform vec3 engine,jetAxis;
+const vec3 haze=vec3(.689,.735,.764);
 float noise2d(vec2 p){
  vec2 a=fract(p);
  return texture2D(noiseTex,(floor(p)+a*a*(3.-2.*a)+.5)/512.).r;
@@ -48,46 +368,72 @@ float visibility(vec3 point){
  float edge=max(max(abs(q.x-.5),abs(q.y-.5)),abs(q.z-.5));
  if(edge>.5)return 1.;
  float hits=0.;
- for(int i=0;i<4;i++){
-  vec2 off=(vec2(i%2,i/2)-.5)/vec2(textureSize(shadowTex,0));
+ for(int i=0;i<9;i++){
+  vec2 off=(vec2(i%3,i/3)-1.)*1.7/vec2(textureSize(shadowTex,0));
   hits+=step(texture2D(shadowTex,q.xy+off).r+.00029,q.z);
  }
- return 1.-.082*hits*(1.-smoothstep(.43,.5,edge));
+ return 1.-.026*hits*(1.-smoothstep(.43,.5,edge));
 }
 `
 const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`
-attribute vec2 kind;varying vec2 k;varying vec3 p,n,w;
-void main(){p=position;k=kind;n=mat3(modelMatrix)*normal;w=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+attribute vec2 kind;varying vec2 k;varying vec3 p,n,w,axisZ;
+void main(){p=position;k=kind;axisZ=modelMatrix[2].xyz;n=mat3(modelMatrix)*normal;w=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
 fragmentShader:common+`
-varying vec2 k;varying vec3 p,n,w;
+varying vec2 k;varying vec3 p,n,w,axisZ;
 void main(){
  vec3 N=normalize(n),V=normalize(cameraPosition-w);
  float a=atan(p.y,p.x),m=floor(k.x+.5),z=p.z;
- float l=.52+.29*N.z+.22*dot(N,vec3(.5,-.85,.1));
+ vec3 diffuse=sqrt(max(vec3(.001),diffuseSky(N)));
+ float l=.91*diffuse.g+.12*max(0.,dot(N,bright));
+ if(m==0.){
+  float streak=fb(vec2((w.x+w.y)*2.5,w.z*.17));
+  l*=.83+.29*streak+.08*noise2d(w.xy*4.+w.z);
+  if(w.z<4.)l*=.66+.34*smoothstep(0.,4.,w.z);
+  if(w.z>138.&&abs(N.z)<.1)l*=.92+.12*sin((w.x+w.y)*18.);
+ }
  vec2 uv=vec2(a*4.5,z);
  float grain=noise2d(uv*26.),lines=noise2d(uv*vec2(3.,.13)),burn=1.-smoothstep(0.,20.,z);
- vec3 c=vec3(.48,.492,.51)*k.y*l*(.83+.27*noise2d(p.xy*.8+p.z*.17)+.066*grain);
+ vec3 c=vec3(.478,.482,.488)*mix(vec3(1.),diffuse/diffuse.g,.69)*k.y*l*(.83+.27*noise2d(p.xy*.8+p.z*.17)+.066*grain);
  float rim=pow(clamp(1.-abs(dot(N,V)),0.,1.),3.);
  if(m==1.||m==3.){
-  float row=z/1.82,ring=abs(fract(row)-.5),stripe=noise2d(vec2(uv.x*1.08,1.3));
-  vec3 R=reflect(-V,normalize(N+vec3(.019*(stripe-.5),.022*(lines-.5),.029*sin(row*6.283)+.019*(grain-.5))));
-  vec3 earth=mix(vec3(.21,.187,.163),vec3(.47,.49,.49),stripe);
-  vec3 env=mix(earth,skyColor(R,3.),smoothstep(-.27,.18,R.z+.21*(lines-.5)+.12*sin(a*11.)));
-  float spec=pow(max(0.,dot(R,normalize(vec3(.35,-.74,.54)))),9.);
-  c=env*(.69+.3*stripe+.19*lines)+.18*spec+.08*rim+.045*(grain-.5);
-  c+=vec3(.065,.024,-.057)*sin(13.*stripe+lines)*(.45+burn);
-  c*=1.-.71*burn*(.58+.68*lines);
-  c*=1.-.23*smoothstep(.478,.499,ring)+.08*smoothstep(.46,.478,ring);
+  float row=z/1.82,ring=abs(fract(row)-.5);
+  float band=noise2d(vec2(floor(row),.3));
+  float streak=fb(vec2(uv.x*2.,z*.18));
+  float crease=sin(row*6.283)*.015+.012*(grain-.5)+.055*(streak-.49);
+  vec3 tangent=cross(axisZ,N);
+  vec3 ripple=N+tangent*(.047*(lines-.5)+.007*sin(a*83.))+axisZ*crease;
+  vec3 R=reflect(-V,normalize(ripple));
+  // Integrate a wider lobe along the rolling direction of the steel.
+  float grit=.27*burn+.15*streak;
+  float lod=1.18+grit*3.9;
+  vec3 env=textureLod(probe,R,lod).rgb;
+  vec3 wide=textureLod(probe,R+axisZ*.087,lod+1.7).rgb;
+  vec3 low=textureLod(probe,R-axisZ*.087,lod+1.7).rgb;
+  vec3 steel=sqrt(mix(env*env,.5*(wide*wide+low*low),.38+grit));
+  float hot=pow(max(0.,dot(R,bright)),18.);
+  float oxide=.7*streak+.26*lines+.13*band;
+  float phase=oxide*12.+2.5*abs(dot(N,V))+z*.09;
+  vec3 temper=vec3(cos(phase),.36*cos(phase+.65),-cos(phase+.19));
+  temper*=.41+.55*burn+.29*step(4.62,abs(p.y));
+  c=steel*(vec3(.928,.923,.921)+.061*temper)*(.83+.18*band+.18*streak)+.082*hot+.069*rim+.019*(grain-.5);
+  c+=.027*temper*(.37+burn);
+  c*=1.-.55*burn*(.47+.56*streak+.28*lines);
+  c=mix(c,diffuse*.94,.175+.09*burn);
+  float weld=1.-smoothstep(.005,.021+fwidth(row)*.3,.5-ring);
+  c*=1.-.24*weld+.09*exp(-abs(ring-.47)*94.);
+  float rivet=length(vec2(fract(uv.x*6.)-.5,(ring-.438)*9.));
+  if(rivet<.086&&fwidth(uv.x)<.11)c*=.66;
   if(m==1.){
-   vec2 hatch=vec2(abs(uv.x)-12.55,z-35.);
-   float edge=length(max(abs(hatch)-vec2(1.44,.57),0.))-.5;
-   if(abs(edge)<.038)c*=.38;
+   float seam=abs(fract((uv.x+band*3.)/7.06858)-.5);
+   if(seam<.002)c*=.76;
+   if(abs(uv.x)>13.1&&z>32.&&z<36.){
+    vec2 port=vec2(abs(uv.x)-13.52,z-34.22);
+    if(length(port)<.28)c*=length(port)<.22?.23:1.34;
+   }
    if(length(vec2(abs(uv.x)-11.82,z-33.54))<.295||(abs(abs(uv.x)-11.35)<.4&&abs(z-41.)<.44))c*=.14;
-   if(abs(z-31.5)<.43||abs(z-19.)<.32)c*=.81+.16*step(.5,fract(uv.x*9.));
-   if(abs(z-49.)<.5)c*=.27;
   }
  }
- if(m==2.||(m==1.&&(abs(a)<1.32+.045*floor(max(z-36.,0.)*.6)||z>50.))){
+ if(m==2.||(m==1.&&(abs(a)<1.32+.045*floor(max(z-36.,0.)*.6)||z>51.35))){
   vec2 q=uv*4.35,period=vec2(1.,1.73205);
   vec2 A=fract(q/period+.5)*period-.5*period,B=fract(q/period)*period-.5*period;
   vec2 delta=dot(A,A)<dot(B,B)?A:B;
@@ -95,10 +441,83 @@ void main(){
   float aa=min(.26,length(fwidth(q))*.25);
   float seam=smoothstep(.46-aa,.499+aa,edge);
   float tile=noise2d(floor((q-delta)*2.+.5));
-  c=vec3(.11,.117,.132)*(.57+.64*l+.37*tile-.38*seam)+.014*grain+.036*lines+.037*burn+.075*rim;
+  float ash=fb(uv*vec2(.69,2.7)+.28*lines);
+  float glazing=smoothstep(.51,.76,ash)*smoothstep(33.,50.,z);
+  c=vec3(.061,.072,.079)*(.49+.74*l+.32*tile-.4*seam)+.012*grain+.019*lines+.017*burn+.071*rim;
+  c+=vec3(.12,.14,.17)*glazing*(.25+rim+tile*.5);
+  if(m==2.&&abs(p.y)>4.5)c*=.85+.16*noise2d(p.yz*3.);
  }
- c*=visibility(w+N*.06);
- c+=fire*vec3(1.,.46,.28)*exp(-distance(w,engine)*.118)*(.15+.85*max(0.,dot(N,normalize(engine-w))));
+ // Resolve a single unbroken coordinate across the leeward meridian.
+ float x=atan(-p.y,-p.x)*4.5;
+ float datum=abs(x);
+ if(m==1.){
+  // Obround payload door, perimeter fasteners, stiffener belts and skirt stringers.
+  vec2 q=abs(vec2(x,z-35.2))-vec2(3.28,.52);
+  float hatch=length(max(q,0.))-.48;
+  float aa=max(.004,.45*fwidth(x));
+  c*=1.-.49*(1.-smoothstep(.014,.02+aa,abs(hatch)));
+  c+=.058*exp(-abs(hatch-.065)*57.);
+  if(abs(hatch-.14)<.075&&length(fract(vec2(x,z)*8.)-.5)<.135)c*=.48;
+  float edgeOcclusion=exp(-abs(datum-1.85)*6.)*smoothstep(1.,2.,z)*(1.-smoothstep(34.,35.,z));
+  c*=1.-.24*edgeOcclusion;
+  float belt=min(abs(z-5.35),abs(z-31.36));
+  float rib=abs(fract(x*9.5)-.5);
+  float detail=1.-smoothstep(.05,.18,fwidth(x));
+  if(belt<.43)c*=.74+.19*detail*sin(x*59.69)+.16*smoothstep(.37,.43,belt);
+  if(z<4.9)c*=.93+.082*detail*cos(71.*x)-.15*step(.455,rib)*detail;
+  if(z<.12)c*=.52;
+  if(abs(z-49.07)<.53)c*=.27;
+  // Rectangular black protection at the catch rails and the lower hinges.
+  float border=6.56-.51*smoothstep(37.5,38.5,z)-1.14*smoothstep(38.5,39.7,z);
+  if((datum>border&&z>32.&&z<42.)||(datum>5.08+max(0.,7.5-z)*.43&&z<14.&&z>6.4)){
+   c=vec3(.078,.088,.099)*(.9+.23*noise2d(floor(vec2(x,z)*2.7)))+.055*rim;
+   if(max(abs(fract(x*2.7)-.5),abs(fract(z*2.7)-.5))>.484)c*=.72;
+  }
+  float scuff=smoothstep(23.5,24.12,clock)*smoothstep(35.3,38.8,z)*(1.-smoothstep(38.8,39.,z));
+  c+=vec3(.28,.24,.19)*scuff*exp(-abs(datum-7.04)*6.)*lines;
+  // Black forward X, pale skirt X, and rotated S42 stencil.
+  vec2 upper=vec2(x/2.07,(z-41.33)/.63)+.5;
+  vec2 lower=vec2(x/1.32,(z-.77)/.44)+.5;
+  vec2 serial=vec2((z-37.05)/1.52,-(x-5.82)/.79)+.5;
+  float dark=texture2D(inkMap,vec2(upper.x,.5+.5*upper.y)).r;
+  float white=texture2D(inkMap,vec2(lower.x,.5+.5*lower.y)).r;
+  float id=texture2D(inkMap,vec2(.25+.5*serial.x,.5*serial.y)).g;
+  if(max(abs(upper.x-.5),abs(upper.y-.5))<.5)c=mix(c,vec3(.034,.038,.042),dark);
+  if(max(abs(lower.x-.5),abs(lower.y-.5))<.5)c=mix(c,vec3(.81,.82,.8),white*.9);
+  if(max(abs(serial.x-.5),abs(serial.y-.5))<.5)c=mix(c,vec3(.91,.918,.92),id);
+ }
+ if(m==3.&&abs(p.y)>4.6&&p.x<0.){
+  vec2 panel=abs(fract(vec2(p.y*.74,z*.88))-.5);
+  c*=.92+.06*sin(p.y*9.)-.29*smoothstep(.47,.5,max(panel.x,panel.y));
+ }
+
+ if(m==0.&&w.z<10.&&abs(N.z)<.2){
+  vec2 facade=vec2(abs(N.x)>.6?w.y:w.x,w.z);
+  c*=.93+.11*sin(facade.x*17.);
+  if(abs(fract(facade.x*.24)-.5)<.27&&abs(facade.y-1.98)<.46)c*=.48;
+ }
+ if(m==0.&&w.z>100.)c*=.84;
+ if(m==0.&&abs(z-126.875)<.015&&abs(N.z)>.9&&abs(p.y)>5.3&&abs(p.y)<7.1){
+  vec2 grid=abs(fract(p.xy*vec2(11.,24.))-.5);
+  float fade=1.-smoothstep(.2,1.,length(fwidth(p.xy)*18.));
+  c*=mix(.74,.44+.59*smoothstep(.31,.42,max(grid.x,grid.y)),fade);
+  if(abs(abs(p.y)-6.89)<.046)c=vec3(.61,.48,.23);
+ }
+ float shade=visibility(w+N*.08);
+ c*=mix(vec3(.87,.925,1.),vec3(1.),shade)*shade;
+ // Distributed light from the first hot metres of the expanding exhaust.
+ vec3 lightVector=engine-jetAxis*3.-w;
+ float facing=max(dot(normalize(lightVector),N),0.);
+ float bounce=fire*(.22+flare*.45)/(1.+.016*dot(lightVector,lightVector));
+ c+=vec3(1.,.59,.36)*bounce*(.21+.79*facing);
+
+ c+=fire*(1.+flare*1.25)*vec3(1.,.46,.28)*exp(-distance(w,engine)*.118)*(.15+.85*max(0.,dot(N,normalize(engine-w))));
+ if(m==5.)c=mix(vec3(.045),vec3(1.,.94,.91),fire);
+ if(m==7.||m==8.){
+  float clump=fb(w.xy*.37);
+  c=mix(vec3(.128,.153,.104),vec3(.47,.426,.342),m==7.?smoothstep(.31,.74,clump):.1);
+  c*=k.y*(.69+.35*clump+.24*N.z);
+ }
  if(m==6.)c=vec3(1.,.87,.6);
  gl_FragColor=vec4(mix(c,haze,1.-exp(-length(w-cameraPosition)*.00041)),1.);
 }`})
@@ -111,48 +530,158 @@ void main(){
  if(d.z>0.){
   vec2 uv=d.xy*max(1.05,2.85-cameraPosition.z*.00166)/(d.z+.11)+vec2(clock*.019,4.)+cameraPosition.xy*.0013;
   float airy=fb(uv);
-  c=skyColor(d,0.)+smoothstep(0.,.24,d.z)*(.53*(airy-.49)+.19*(fb(uv*2.4+airy*2.)-.5));
+  c=skyColor(d,0.)+smoothstep(0.,.24,d.z)*(.29*(airy-.49)+.11*(fb(uv*2.4+airy*2.)-.5));
  }else{
   float depth=max(0.,cameraPosition.z)/max(-d.z,.0001);
   vec2 p=cameraPosition.xy+depth*d.xy;
-  float w=fb(p*.002),g=fb(p*.053),coast=p.x+170.*w-720.+p.y*.25;
-  float ripple=fb(p*vec2(.075,.33)+vec2(.025,-.23)*clock);
-  w-=.12*(1.-smoothstep(.018,.14,abs(sin(.008*p.y+3.7*w+1.4*sin(p.x*.006)+.027*g))));
-  c=mix(vec3(.23,.254,.18),vec3(.561,.495,.422),smoothstep(.43,.55,w+.05*g))*(.59+.78*g);
-  if(w<.408+g*.031||coast>0.)c=mix(vec3(.175,.28,.312),haze,.17+.36*pow(1.+d.z,4.))+.12*ripple+.07*g;
-  if(coast>0.)c+=.24*smoothstep(.76,.98,sin(.36*coast+6.*g-1.2*clock))*exp(-coast*.012)*ripple;
-  if(abs(coast)<14.)c+=.23*ripple;
-  if(abs(p.x+160.)<360.&&abs(p.y)<330.){
-   vec2 slab=abs(fract(p/8.)-.5);
-   c=vec3(.49,.468,.44)*(.55+.8*g+.1*ripple-.07*smoothstep(.49,.5,max(slab.x,slab.y)));
-   if(abs(p.y+68.)<7.||abs(p.x+76.)<6.||abs(p.y-132.)<10.)c*=.42;
-   if(abs(p.x-74.-12.*sin(p.y*.015))<6.)c=vec3(.23+.08*g);
-   c*=visibility(vec3(p,0.))*(.64+.36*smoothstep(15.,48.,length(p+vec2(23,0))));
-   float dust=smoothstep(16.,22.,clock)*(1.-smoothstep(24.,33.,clock));
-   c=mix(c,vec3(.68,.627,.56),dust*smoothstep(.27,.73,fb(p*.022-normalize(p)*(clock-16.)*.42))*(1.-smoothstep(40.,200.,length(p))));
+  // Coast, wind-aligned salt pans, shallow braided cuts and barrier beach.
+  vec2 land=mat2(.97,-.243,.243,.97)*p;
+  float macro=fb(land*.0011),grain=fb(p*.13),fine=noise2d(p*.95);
+  float coast=land.x-610.+110.*sin(land.y*.00054)+44.*(macro-.48)+3.*grain;
+  float ripple=fb(p*vec2(.09,.48)+vec2(.035,-.34)*clock);
+  float glint=pow(1.+d.z,3.);
+  vec3 water=mix(vec3(.24,.305,.315),haze,.16+.5*glint)+.105*(ripple-.5)+.04*(macro-.5);
+  if(coast>0.){
+   float shoal=fb(land*vec2(.026,.009));
+   water+=vec3(-.058,.038,.017)*shoal+.07*(shoal-.5);
+   float waves=sin(.32*coast+4.*grain+1.2*clock+macro*15.);
+   c=water+vec3(-.03,.021,.047)+((.20+.42*shoal)*smoothstep(.44,.98,waves)+.16)*exp(-coast*.017)*(.4+grain);
+  }else{
+   float bend=land.y+46.*sin(.004*land.x+.003*land.y)+21.*sin(.009*land.y+.001*land.x)+.16*land.x+86.*sin(land.x*.0015)+58.*(macro-.5);
+   float backwater=smoothstep(600.,2300.,abs(land.y));
+   float delta=fb(land*.00185+vec2(39.,71.));
+   vec2 tidal=vec2(land.x,bend+backwater*192.*(delta-.48));
+   float cuts=fb(tidal*vec2(.0029,.014)+grain*.11);
+   cuts=mix(cuts,delta*.61+macro*.39,backwater*.76);
+   cuts-=.16*backwater*smoothstep(.26,.64,macro);
+   cuts+=.13*(fb(land*.006)-.5);
+   float inlet=abs(bend-551.+254.*sin(land.x*.0012)+100.*macro)-64.;
+   float level=min(min((cuts-.355+.24*(macro-.5))*235.,inlet),1650.+land.x+1600.*(macro-.46));
+   level+=12.*(grain-.5)+2.*(fine-.5);
+   level=max(level,coast+134.+178.*(macro-.46)+46.*(cuts-.45)+8.*grain);
+   // Secondary tidal creeks, broken mud banks and low salt crust.
+   float channel=abs(sin(bend*.041+land.x*.006+macro*11.+grain*.28));
+   level-=smoothstep(-2100.,-950.,land.x)*(1.-smoothstep(-300.,80.,coast))*
+          (1.-smoothstep(.01,.19,channel))*min(58.,17.+47.*macro);
+   float wet=smoothstep(-1.4,1.4,level);
+   vec3 mud=mix(vec3(.36,.32,.275),vec3(.61,.56,.5),grain);
+   vec3 scrub=mix(vec3(.122,.146,.119),vec3(.31,.32,.217),macro*.5+grain*.5);
+   c=mix(mud,scrub,smoothstep(4.,25.,level+12.*(grain-.5)));
+   float brush=fb(p*.41+macro*9.);
+   c*=.63+.31*grain+.17*fine+.32*brush;
+   c+=vec3(.16,.15,.13)*(1.-smoothstep(.1,2.4,abs(level-7.-grain*4.)))*brush;
+   c*=1.-.3*smoothstep(.56,.71,brush)*smoothstep(8.,23.,level);
+   c=mix(water+vec3(.012,-.018,-.02),c,wet);
+   c*=1.-.28*exp(-abs(level-1.)*.45);
+   c=mix(c,mud+.12,smoothstep(-39.,-14.,coast));
+   float road=abs(p.y+378.+.115*p.x+38.*sin(p.x*.0017));
+   if(p.x<130.&&road<26.){
+    c=road<6.?vec3(.245,.248,.24):mud*(.84+grain*.35);
+    if(abs(road-5.)<.38||road<.24&&fract(p.x*.08)<.55)c+=.33;
+   }
   }
-  c=mix(c,haze,1.-exp(-.00039*depth));
+  float boundary=max(abs(p.x+160.)-360.,abs(p.y)-330.);
+  vec3 marsh=c;
+  if(boundary<14.){
+   
+   vec2 slab=abs(fract(p/8.)-.5);
+   float joint=max(slab.x,slab.y);
+   float wear=fb(p*.033);
+   c=vec3(.49,.476,.454)*(.59+.51*wear+.22*grain+.13*fine-.16*smoothstep(.477,.5,joint));
+   float road=min(min(abs(p.y+68.),abs(p.x+76.)),min(abs(p.y-132.),abs(p.x-74.-12.*sin(p.y*.015))));
+   if(road<6.6)c*=.49+.14*grain;
+   if(abs(road-5.8)<.16)c+=.24;
+   if(road<.16&&fract((p.x+p.y)*.09)>.4)c+=vec3(.39,.3,.16);
+   // Concrete repairs, apron striping, rubber and radial exhaust staining.
+   float pad=length(p-vec2(1.,0.));
+   float runoff=fb(vec2(p.x*.15,p.y*.022));
+   c*=.91+.17*noise2d(floor(p/8.))+.14*(runoff-.5);
+   c*=1.-(.55+.31*grain)*(1.-smoothstep(7.,39.+12.*wear,pad));
+   if(abs(pad-31.)<.26||abs(pad-34.)<.12)c=mix(c,vec3(.76,.68,.49),.64);
+   if(road<5.4)c*=1.-.22*exp(-pow(abs(abs(road-3.)-1.)*2.6,2.));
+   if(p.x>154.&&p.x<184.&&p.y> -265.&&p.y< -108.){
+    c*=.76;
+    if(abs(fract((p.y+264.)/17.)-.5)>.486||abs(p.x-169.)<.16)c+=vec3(.32,.29,.18);
+   }
+   float ao=texture2D(padAO,.5+(p+vec2(160.,0.))*1.4/1024.).r;
+   c*=visibility(vec3(p,0.))*(.43+.57*ao)*(.63+.37*smoothstep(14.,52.,length(p+vec2(23,0))));
+   float dust=smoothstep(18.,22.,clock)*(1.-smoothstep(24.,33.,clock));
+   c=mix(c,vec3(.65,.61,.56),dust*.68*smoothstep(.27,.73,fb(p*.022-normalize(p)*(clock-16.)*.42))*(1.-smoothstep(40.,200.,length(p))));
+  }
+  c=mix(c,marsh,smoothstep(-7.,12.,boundary+11.*(grain-.5)));
+  float shadeCloud=fb(p*.00056+vec2(.011*clock,2.4));
+  c*=.76+.17*macro+.26*shadeCloud;
+  c*=vec3(.989,1.,1.013);
+  c=mix(c,haze,1.-exp(-.000185*depth));
+
  }
  gl_FragColor=vec4(c,1.);
 }`}))
 scene.add(env)
-const flame=new T.Mesh(new T.PlaneGeometry(30,1),new T.ShaderMaterial({uniforms,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`
-varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:common+`
-varying vec2 v;
-void main(){
- float z=1.-v.y,x=(v.x-.5)*30.;
- vec2 q=vec2(x*.46,z*8.-clock*16.);
- float w=fb(q),f=fb(q*.61+4.);
- float r=abs(x+(f-.5)*z*3.2);
- float width=1.13+z*2.6+w*.68;
- float density=exp(-pow(r/width,2.))*(1.-smoothstep(.05,.86+.14*f,z));
- float shock=1.+.26*cos(z*105.-clock*4.)*exp(-6.*z);
- vec3 light=mix(vec3(.65,.7,1.),vec3(1.,.57,.43),smoothstep(0.,.62,z));
- light*=density*shock*(1.4+1.6*w+.41*cos(x*5.)*exp(-z*8.));
- light+=vec3(1.,.5,.32)*exp(-r*.31-z*3.)*.43;
- gl_FragColor=vec4(light,fire*(1.-smoothstep(.82,1.,z))*(1.-smoothstep(10.,15.,r)));
-}`}))
-flame.rotation.order='ZXY';flame.rotation.x=Math.PI/2;objects[1].add(flame)
+// Integrate density along the camera ray through a finite exhaust volume.
+// Local coordinates are metres, positive depth points away from the skirt.
+const plumeUniforms={...uniforms,eyeLocal:{value:vec()},extent:{value:1}}
+const flame=new T.Mesh(new T.BoxGeometry(20,20,1),new T.ShaderMaterial({
+ uniforms:plumeUniforms,transparent:true,depthWrite:false,
+ vertexShader:`
+ varying vec3 local;
+ uniform float extent;
+ void main(){
+  local=vec3(position.xy,(.5-position.z)*extent);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+ }`,
+ fragmentShader:common+`
+ uniform vec3 eyeLocal;
+ uniform float extent;
+ varying vec3 local;
+ void main(){
+  vec3 ray=normalize(local-eyeLocal);
+  vec3 exitDist=(mix(vec3(-10.,-10.,0.),vec3(10.,10.,extent),step(vec3(0.),ray))-local)/(ray+1e-7);
+  // Travel time down the jet moves pressure waves and flame pockets downstream.
+  float travel=min(exitDist.x,min(exitDist.y,exitDist.z));
+  float nearest=clamp(-dot(local.xy,ray.xy)/max(.00001,dot(ray.xy,ray.xy)),0.,travel);
+  float along=clamp((local.z+nearest*ray.z)/extent,0.,1.);
+  float spread=(4.+5.4*along+4.2*flare)/max(.001,length(ray.xy));
+  float offset=max(0.,nearest-spread);
+  travel=min(travel,nearest+spread)-offset;
+  float stride=travel/20.;
+  float mass=0.,core=0.,mist=0.,flames=0.;
+  for(int i=0;i<20;i++){
+   vec3 r=local+ray*(offset+(float(i)+.5)*stride);
+   float z=r.z/extent;
+   float lag=clock-r.z*.012;
+   vec2 uv=vec2(r.x*.56+r.y*.39,r.z*.39-clock*18.);
+   float n=noise2d(uv)+.5*noise2d(uv*2.3-r.y*.43)+.25*noise2d(uv*4.2);
+   float packet=noise2d(vec2(lag*13.,4.8));
+   vec2 sway=vec2(sin(lag*12.5),cos(lag*17.1))*.92+vec2(n-.87,noise2d(uv*.64+7.)-.5)*3.6;
+   vec2 xy=r.xy+sway*z;
+   float radial=length(xy);
+   float bell=min(length(xy-vec2(1.14,0.)),length(vec2(xy.x+.57,abs(xy.y)-.987)));
+   float radius=mix(bell,radial,smoothstep(0.,.18,z));
+   float width=mix(.54,1.36,smoothstep(0.,.17,z))+z*z*2.15;
+   float cells=.5+.5*cos(r.z*(1.74-.5*z)-clock*7.5+2.15*packet+n);
+   width*=.83+.095*cells+.25*packet+.26*z*n;
+   float d=radius/width;
+   float fade=1.-smoothstep(.37,.82+.13*n,z);
+   float cloud=exp(-d*d)*fade*stride;
+   mass+=cloud*(.41+.49*n*n)*(.67+.78*packet);
+   core+=cloud*exp(-d*d*1.6)*(.47+cells*cells*1.06)*exp(-z*2.7);
+   mist+=exp(-.24*d*d)*fade*stride*.094*n;
+   float tongue=smoothstep(0.,13.,r.z);
+   vec2 side=r.xy+vec2(4.9,-1.9)*tongue+sway*(.38+tongue);
+   float blaze=exp(-dot(side,side)/(1.15+5.6*tongue));
+   flames+=stride*blaze*smoothstep(.22,1.19,n+.42*packet)*flare*(1.-smoothstep(8.,19.,r.z))*smoothstep(0.,3.,r.z);
+  }
+  vec3 tint=mix(vec3(.91,.80,.985),vec3(1.,.52,.24),smoothstep(.5,.94,along));
+  vec3 color=tint+.30*(1.-exp(-core));
+  float alpha=1.-exp(-fire*(mass*.51+core*1.03+mist*.55));
+  float hot=1.-exp(-flames*fire*2.4);
+  vec3 amber=mix(vec3(1.,.39,.085),vec3(1.,.995,.91),smoothstep(.14,.94,hot));
+  color=mix(color,amber,hot/(hot+alpha*(1.-hot)+.001));
+  gl_FragColor=vec4(color,alpha+hot*(1.-alpha));
+ }`
+}))
+objects[1].add(flame)
 // Diffuse residual vapour separates from the engine skirt after cutoff.
 const vent=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
  uniforms,transparent:true,depthWrite:false,vertexShader:`
@@ -170,6 +699,25 @@ const vent=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
  }`
 }))
 scene.add(vent)
+// Aerodynamic wisps peel off the aft flap roots during the flip and braking burn.
+const wisps=[-1,1].map(sign=>{
+ const mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+  uniforms,transparent:true,depthWrite:false,vertexShader:vent.material.vertexShader,
+  fragmentShader:common+`
+  varying vec2 st;
+  void main(){
+   float y=st.y;
+   float wave=fb(vec2(y*5.-clock*1.5,clock*.57))-.5;
+   float x=st.x-.5+wave*y*.95;
+   float vapor=fb(vec2(x*8.,y*6.-clock*3.)+wave*2.);
+   float alpha=(1.-smoothstep(.015,.06+y*.34,abs(x)+.17*(vapor-.45)))*(1.-smoothstep(.12,1.,y));
+   gl_FragColor=vec4(vec3(.77,.79,.8),alpha*vapor*.85*fire*smoothstep(6.,7.25,clock)*(1.-smoothstep(20.,22.,clock)));
+  }`
+ }))
+ objects[1].add(mesh)
+ return mesh
+})
+
 let running=false,playing=true,t=0,prev=0,mode=1,az=-1.9,el=.2,dist=81,zoom=1,id
 const buttons=[...document.querySelectorAll('#view button')]
 function camera(i){
@@ -261,25 +809,89 @@ window.addEventListener('keydown',e=>{
  else return
  e.preventDefault()
 })
+// Deterministic band-limited gusts. Sampling by mission time keeps pause and seek exact.
+function gust(t,seed){
+ const j=Math.floor(t),f=t-j
+ const tap=x=>2*((Math.sin(x*37.73+seed)*17347.63%1+1)%1)-1
+ return T.MathUtils.lerp(tap(j),tap(j+1),f*f*(3-2*f))
+}
+function attitude(time,pitch,center,ship){
+ const smooth=T.MathUtils.smoothstep
+ const air=(1-smooth(time,11,19)),flip=smooth(time,5.8,7)*(1-smooth(time,11.8,15.8))
+ const buffeting=air*(.68+.32*gust(time*1.13,7))+.45*flip
+ const kick=Math.max(0,time-6)
+ const recoil=Math.sin(17*kick)*Math.exp(-kick*3.2)
+ const correction=Math.sin((time-11.7)*5.3)*Math.exp(-Math.max(0,time-11.7)*1.1)*smooth(time,11.35,11.85)
+ const buffet=(k)=>buffeting*(.021*gust(time*1.83,k)+.007*gust(time*5.7,k+2)+.0025*gust(time*13.7,k+4))
+ const roll=air*.046*gust(time*.82,29)+buffet(42)
+ const yaw=buffet(12)+.026*flip*gust(time*1.18,39)
+ const angle=pitch+buffet(8)+.028*recoil+.026*correction+.033*flip*gust(time*1.04,17)
+ ship.rotation.set(yaw,angle,roll,'XYZ')
+ ship.position.copy(center)
+ ship.position.x+=air*(.51*gust(time*1.08,6)+.07*gust(time*4.13,14))
+ ship.position.y+=air*.44*gust(time*.97,5)
+ ship.position.z+=.13*recoil+.09*buffeting*gust(time*2.31,4)
+}
+
 function draw(now){
 if(!running)return
 if(isPlaying()){t=(t+T.MathUtils.clamp((now-prev)/1000,0,.15))%33;if(!audio.muted&&Math.abs(audio.currentTime-t)>.27)sync()}prev=now;slider.value=t
 let i=Math.min(1979,Math.floor(t*60))*32,u=j=>motion[i+j],v=j=>vec(u(j),u(j+1),u(j+2)),center=v(16)
-objects[1].position.copy(center);objects[1].rotation.y=Math.atan2(u(20),u(22))
+const blend=t*60-Math.floor(t*60)
+const sample=j=>T.MathUtils.lerp(u(j),motion[Math.min(i+32,1979*32)+j],blend)
+center.set(sample(16),sample(17),sample(18))
+attitude(t,Math.atan2(sample(20),sample(22)),center,objects[1])
 for(let j of [2,3]){let sign=j===2?1:-1;objects[j].position.set(-16,5*sign,126.7*0+u(29)*.55);objects[j].rotation.z=sign*u(28)}
-let h=u(27)*(57+3*Math.sin(t*72))*(1-.32*T.MathUtils.smoothstep(t,15,21));flame.visible=h>.05;flame.scale.y=h;flame.position.z=-25-h/2;flame.material.uniforms.clock.value=t
-let aspect=innerWidth/innerHeight;if(cam.aspect!==aspect||canvas.clientWidth!==innerWidth||canvas.width!==Math.floor(innerWidth*renderer.getPixelRatio()))renderer.setSize(innerWidth,innerHeight,false)
+// A quick light-off, a decaying impulse and short fuel-rich bursts on throttle changes.
+const pulse=(start,width)=>Math.exp(-(((t-start)/width)**2))
+const spike=pulse(6.25,.16)
+const thrust=sample(27)
+const power=thrust**.54
+const flash=spike+pulse(6.68,.13)*.59+pulse(10.68,.16)*.65+pulse(12.17,.19)*.84+
+ pulse(17.74,.115)+pulse(18.05,.12)*.64+pulse(20.32,.16)+pulse(20.61,.083)*.63+pulse(23.83,.12)*.69
+const flutter=.09*gust(t*11.1,31)+.052*gust(t*23,7)
+uniforms.flare.value=flash*(.92+gust(t*21,23)*.38)
+uniforms.fire.value=power*(1+flutter+.35*flash)
+const h=power*(58+14*spike)*(1+flutter+.07*gust(t*4.3,65))*(1-.32*T.MathUtils.smoothstep(t,15,21))
+flame.visible=h>.05;flame.scale.z=h;plumeUniforms.extent.value=h;flame.position.z=-25-h/2;flame.material.uniforms.clock.value=t
+const aspect=prepareFrame()
 cam.aspect=aspect;let target=center.clone(),fov=52
 if(!mode){cam.position.copy(v(0));target=cam.position.clone().add(v(4));fov=2*Math.atan(1/u(26))*180/Math.PI}
+if(!mode&&t>=19.55&&t<22.6){
+ cam.position.set(70.-(t-20.)*6.,-278.,145.)
+ target.set(-6.,0.,121.+(center.z-144.)*.68)
+ fov=34
+}
+// Brief leeward inspection after the load transfers to the arms.
+if(!mode&&t>=26&&t<28){
+ cam.position.set(-14.35,-9.85,143.5)
+ target.set(0.,0.,129.8)
+ fov=86
+}
 if(mode===1)cam.position.copy(center).addScaledVector(vec(Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)),dist)
-if(mode>=2){if(mode===2)cam.position.set(-15,-7.85,141.65);else cam.position.copy(vec(9,-1.55,128.66).applyQuaternion(objects[3].quaternion).add(objects[3].position))
-let d=center.clone().sub(cam.position).normalize(),p=T.MathUtils.clamp(Math.asin(d.z)+el,-1.55,1.55),a=Math.atan2(d.y,d.x)+az
+if(mode>=2){if(mode===2)cam.position.set(-15,-7.85,141.65);else cam.position.copy(vec(10,-1.55,128.66).applyQuaternion(objects[3].quaternion).add(objects[3].position))
+const aim=center.clone()
+if(mode===2)aim.z+=14.*T.MathUtils.smoothstep(t,21,24)
+if(mode===3)aim.z+=14.*T.MathUtils.smoothstep(t,21,23.8)
+let d=aim.sub(cam.position).normalize(),p=T.MathUtils.clamp(Math.asin(d.z)+el,-1.55,1.55),a=Math.atan2(d.y,d.x)+az
 target=cam.position.clone().add(vec(Math.cos(a)*Math.cos(p),Math.sin(a)*Math.cos(p),Math.sin(p)));fov=86*zoom}
-cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position);uniforms.fire.value=u(27)
-const axis=vec(u(20),u(21),u(22))
-uniforms.engine.value.copy(center).addScaledVector(axis,-25)
+cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position)
+const axis=vec(0,0,1).applyQuaternion(objects[1].quaternion)
+uniforms.jetAxis.value.copy(axis)
+uniforms.engine.value.copy(objects[1].position).addScaledVector(axis,-25)
 const eye=objects[1].worldToLocal(cam.position.clone())
-flame.rotation.z=Math.atan2(eye.y,eye.x)+Math.PI/2
+plumeUniforms.eyeLocal.value.set(eye.x,eye.y,-25-eye.z)
+wisps.forEach((mesh,j)=>{
+ const s=j?1:-1
+ mesh.visible=t>5.95&&t<22
+ const drift=7.+1.25*Math.sin(t*2.+j)+1.8*gust(t*3.1,j+1)
+ mesh.position.set(-2.,s*(4.5+.5*drift),-11.)
+ mesh.scale.set(8,Math.hypot(12,drift),1)
+ const upWind=vec(0,s*drift,12).normalize()
+ const across=upWind.clone().cross(eye.clone().sub(mesh.position)).normalize()
+ mesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(across,upWind,across.clone().cross(upWind)))
+ mesh.material.side=T.DoubleSide
+})
 const age=t-23.92
 vent.visible=age>0&&age<4.6
 if(vent.visible){
@@ -290,22 +902,37 @@ if(vent.visible){
 if(shadowFrame!==i){
  shadowFrame=i
  const steam=vent.visible;vent.visible=false;env.visible=false;flame.visible=false;scene.overrideMaterial=depthPass
- renderer.setRenderTarget(shadow);renderer.render(scene,lightCam);renderer.setRenderTarget(null)
- scene.overrideMaterial=null;vent.visible=steam;env.visible=true;flame.visible=h>.05
+ wisps.forEach(m=>m.layers.set(1));renderer.setRenderTarget(shadow);renderer.render(scene,lightCam);renderer.setRenderTarget(null)
+ wisps.forEach(m=>m.layers.set(0));scene.overrideMaterial=null;vent.visible=steam;env.visible=true;flame.visible=h>.05
+}
+// Sample the surrounding launch site without reflecting the ship back onto itself.
+if(probeFrame<0||Math.abs(i-probeFrame)>=(center.z>250?65:14)){
+ probeFrame=i
+ const steam=vent.visible
+ objects[1].visible=false;vent.visible=false;uniforms.probe.value=null
+ capture.position.copy(center);env.position.copy(center)
+ capture.update(renderer,scene)
+ objects[1].visible=true;vent.visible=steam;env.position.copy(cam.position)
+ uniforms.probe.value=reflection.texture
 }
 renderer.render(scene,cam)
+if(output)return {speed:Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216,altitude:center.z-25,pitch:objects[1].rotation.y}
 frames++
 if(now-budgetStart>1300){
  const fps=frames*1000/(now-budgetStart)
  let cap=ceiling()
  if(budgetStart&&now-budgetStart<1700){
   const next=Math.min(cap,Math.max(.75,quality*(fps<49?.85:fps>58?1.06:1)))
-  if(Math.abs(next-quality)>.025){quality=next;renderer.setPixelRatio(next)}
+  if(Math.abs(next-quality)>.025){quality=next}
  }
  frames=0;budgetStart=now
 }
 let speed=Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216
 $('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=580?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
 id=requestAnimationFrame(draw)}
-return {syncPlayback:sync,start(){camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){locked=false;clearNotice();running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
+if(output)return frame=>{
+ running=true;playing=false;mode=0;t=(frame+.00001)/60
+ return draw(0)
+}
+return {syncPlayback:sync,start(){budgetStart=frames=0;camera(1);t=0;playing=running=true;prev=performance.now();sync();draw(prev)},stop(){locked=false;clearNotice();running=false;hover=null;fingers.clear();pinch=0;cancelAnimationFrame(id);audio.pause()}}
 }
