@@ -170,6 +170,45 @@ for(let j=0;j<16;j++){
  for(const y of [-198,-184,-173])box(0,x+4,y,.58,12,.56,1.15,.76)
 }
 
+// Service road to the fabrication yards. Place all elevated road furniture
+// with the same centreline used by the ground shader.
+function causeway(x){return -378-.115*x-38*Math.sin(x*.0017)}
+for(let j=0;j<92;j++){
+ const x=-550-j*30,y=causeway(x)
+ for(const side of [-1,1])box(0,x,y+side*7,.5,.24,.24,1,.99)
+ if(j%7===1){
+  box(0,x,y+3,1.12,7,2.4,2.24,1.5,0,-.115)
+  box(0,x+4.7,y+2.4,.86,2.3,2.3,1.72,.66)
+ }
+}
+// Distant integration bays, low assembly halls and adjoining tank farm.
+for(let i=0;i<3;i++){
+ const x=-3060+104*i,y=causeway(x)+152,h=[82,96,73][i]
+ box(0,x,y,h/2,74,81,h,1.24)
+ box(0,x,y,h+2,79,88,4,1.61)
+ box(0,x+37.1,y,h*.41,1,47,h*.82,.38)
+ for(let k=-3;k<=3;k++)box(0,x+k*11,y-41,h*.5,.93,2,h,1.6)
+}
+for(let j=0;j<12;j++){
+ const x=-2730+92*(j%4),y=63+Math.floor(j/4)*84
+ box(0,x,y,7,75,53,14,1.32)
+ box(0,x,y,14.3,77,54,.7,1.58)
+ for(let k=-2;k<=2;k++)box(0,x+k*12,y,15,4,41,.9,1.02)
+}
+for(let j=0;j<10;j++){
+ const x=-3140+14*j
+ pipe(0,vec(x,38,0),vec(x,38,22),4.4,1.84)
+}
+// Arm rail drive packs, guide wheels and hydraulic lines.
+for(let id=2;id<=3;id++){
+ const side=id===2?1:-1
+ for(const x of [-14,-10,6,9]){
+  const y=side*6.45
+  box(id,x,y,127.12,1.18,.69,.5,.61)
+  for(const dx of [-.35,.35])pipe(id,vec(x+dx,y-.4,127.08),vec(x+dx,y+.4,127.08),.21,1.32)
+ }
+ for(let j=0;j<3;j++)pipe(id,vec(-14,side*6.94,126.4-.13*j),vec(9,side*6.94,126.4-.13*j),.045,1.12)
+}
 // Project the pad geometry into a blurred contact-occlusion map.
 const aoCanvas=document.createElement('canvas')
 aoCanvas.width=aoCanvas.height=1024
@@ -177,12 +216,13 @@ const ctx=aoCanvas.getContext('2d')
 ctx.fillStyle='white';ctx.fillRect(0,0,1024,1024)
 ctx.fillStyle='#444';const ground=groups[0].p
 for(let i=0;i<ground.length;i+=9){
- if(ground[i+2]>35)continue
+ if(ground[i+2]>35||Math.abs(ground[i]+160)>380||Math.abs(ground[i+1])>370)continue
  ctx.beginPath()
  for(let j=i;j<i+9;j+=3)ctx.lineTo(512+(ground[j]+160)*1.4,512-ground[j+1]*1.4)
  ctx.fill()
 }
-ctx.filter='blur(4px)';ctx.drawImage(aoCanvas,0,0)
+ctx.filter='blur(3px)';ctx.drawImage(aoCanvas,0,0)
+ctx.globalAlpha=.34;ctx.filter='blur(8px)';ctx.drawImage(aoCanvas,3,3)
 const contact=new T.CanvasTexture(aoCanvas)
 for(const s of [-1,1]){
  for(let j=0;j<10;j++){
@@ -323,7 +363,7 @@ let seed=4242
 for(let i=0;i<pixels.length;i++){seed=(Math.imul(1664525,seed)+1013904223)>>>0;pixels[i]=seed>>>24}
 const noise=new T.DataTexture(pixels,512,512,T.RedFormat)
 noise.wrapS=noise.wrapT=T.RepeatWrapping
-noise.magFilter=noise.minFilter=T.LinearFilter;noise.needsUpdate=true
+noise.generateMipmaps=true;noise.minFilter=T.LinearMipmapLinearFilter;noise.magFilter=T.LinearFilter;noise.needsUpdate=true
 const lightCam=new T.OrthographicCamera(-105,105,105,-105,1,480)
 lightCam.up.set(0,0,1);lightCam.position.copy(daylight.sun).multiplyScalar(273).add(vec(-10,0,100));lightCam.lookAt(-10,0,100);lightCam.updateMatrixWorld()
 const mapSize=output?4096:innerWidth<680?1024:2048
@@ -332,9 +372,12 @@ const depthPass=new T.MeshDepthMaterial({side:T.DoubleSide})
 const reflection=new T.WebGLCubeRenderTarget(output?256:innerWidth<720?128:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 const capture=new T.CubeCamera(.3,26000,reflection)
 let probeFrame=-1
-const uniforms={skyBasis:{value:daylight.axes},bright:{value:daylight.sun},inkMap:{value:markings},probe:{value:null},padAO:{value:contact},dome:{value:sky},noiseTex:{value:noise},clock:{value:0},flare:{value:0},fire:{value:0},jetAxis:{value:vec()},engine:{value:vec()},shadowTex:{value:shadow.depthTexture},sunMatrix:{value:new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)}}
+const uniforms={yardMap:{value:null},yardFade:{value:0},skyBasis:{value:daylight.axes},bright:{value:daylight.sun},inkMap:{value:markings},probe:{value:null},padAO:{value:contact},dome:{value:sky},noiseTex:{value:noise},clock:{value:0},flare:{value:0},fire:{value:0},jetAxis:{value:vec()},engine:{value:vec()},shadowTex:{value:shadow.depthTexture},sunMatrix:{value:new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)}}
 const common=`
 uniform samplerCube probe;
+uniform sampler2D yardMap;
+uniform float yardFade;
+
 uniform sampler2D inkMap;
 uniform vec3 skyBasis[6],bright;
 vec3 diffuseSky(vec3 normalDir){
@@ -357,6 +400,9 @@ float fb(vec2 p){
  float w=.52,v=0.;
  for(int i=0;i<5;i++){v+=w*noise2d(p);p=mat2(1.62,-1.23,1.23,1.62)*p;w*=.5;}
  return v;
+}
+float cloudLight(vec2 pos){
+ return .77+.39*smoothstep(.24,.75,fb(pos*.00079+vec2(.009*clock,2.4)));
 }
 vec3 skyColor(vec3 d,float rough){
  vec2 uv=vec2(.5-atan(d.y,d.x)*.159155+clock*.00039,acos(clamp(d.z,0.,1.))*.63662);
@@ -384,7 +430,7 @@ void main(){
  vec3 N=normalize(n),V=normalize(cameraPosition-w);
  float a=atan(p.y,p.x),m=floor(k.x+.5),z=p.z;
  vec3 diffuse=sqrt(max(vec3(.001),diffuseSky(N)));
- float l=.91*diffuse.g+.12*max(0.,dot(N,bright));
+ float l=.86*diffuse.g+.19*max(0.,dot(N,bright));
  if(m==0.){
   float streak=fb(vec2((w.x+w.y)*2.5,w.z*.17));
   l*=.83+.29*streak+.08*noise2d(w.xy*4.+w.z);
@@ -416,6 +462,10 @@ void main(){
   vec3 temper=vec3(cos(phase),.36*cos(phase+.65),-cos(phase+.19));
   temper*=.41+.55*burn+.29*step(4.62,abs(p.y));
   c=steel*(vec3(.928,.923,.921)+.061*temper)*(.83+.18*band+.18*streak)+.082*hot+.069*rim+.019*(grain-.5);
+  // Broad cloud highlights and grazing reflection on brushed steel.
+  float fresnel=pow(1.-clamp(abs(dot(N,V)),0.,1.),5.);
+  c=mix(c,steel*(.97+.14*hot),.44*fresnel);
+  c+=vec3(1.,.958,.91)*(.095*hot+.054*pow(max(0.,dot(R,bright)),76.));
   c+=.027*temper*(.37+burn);
   c*=1.-.55*burn*(.47+.56*streak+.28*lines);
   c=mix(c,diffuse*.94,.175+.09*burn);
@@ -504,6 +554,8 @@ void main(){
   if(abs(abs(p.y)-6.89)<.046)c=vec3(.61,.48,.23);
  }
  float shade=visibility(w+N*.08);
+ float cloud=cloudLight(w.xy-w.z*bright.xy);
+ c*=mix(vec3(.94,.97,1.),vec3(1.06,1.04,1.),smoothstep(.79,1.13,cloud));
  c*=mix(vec3(.87,.925,1.),vec3(1.),shade)*shade;
  // Distributed light from the first hot metres of the expanding exhaust.
  vec3 lightVector=engine-jetAxis*3.-w;
@@ -514,14 +566,61 @@ void main(){
  c+=fire*(1.+flare*1.25)*vec3(1.,.46,.28)*exp(-distance(w,engine)*.118)*(.15+.85*max(0.,dot(N,normalize(engine-w))));
  if(m==5.)c=mix(vec3(.045),vec3(1.,.94,.91),fire);
  if(m==7.||m==8.){
-  float clump=fb(w.xy*.37);
-  c=mix(vec3(.128,.153,.104),vec3(.47,.426,.342),m==7.?smoothstep(.31,.74,clump):.1);
-  c*=k.y*(.69+.35*clump+.24*N.z);
+  float clump=.59*fb(w.xy*.037)+.41*fb(w.xy*.18);
+  c=mix(vec3(.132,.157,.119),vec3(.47,.426,.342),m==7.?smoothstep(.45,.71,clump):.035);
+  c*=k.y*(.69+.35*clump+.13*N.z);
  }
  if(m==6.)c=vec3(1.,.87,.6);
  gl_FragColor=vec4(mix(c,haze,1.-exp(-length(w-cameraPosition)*.00041)),1.);
 }`})
-const objects=groups.map((g,i)=>{const geo=new T.BufferGeometry();for(let [name,arr,size] of [['position',g.p,3],['normal',g.n,3],['kind',g.m,2]])geo.setAttribute(name,new T.Float32BufferAttribute(arr,size));let obj=new T.Mesh(geo,material),pivot=new T.Group();if(i===1)obj.position.z=-25;if(i>=2)obj.position.set(16,i===2?-5:5,0);pivot.add(obj);scene.add(pivot);return pivot})
+// Separate low yard hardware from towers, terrain and the moving assembly.
+// One orthographic pass resolves it into a mip chain for the high descent.
+const yard={p:[],n:[],m:[]},fixed={p:[],n:[],m:[]}
+for(let i=0;i<ground.length;i+=9){
+ let low=true
+ for(let j=i;j<i+9;j+=3){
+  if(ground[j+2]>10||Math.abs(ground[j]+160)>360||Math.abs(ground[j+1])>330||
+     (Math.abs(ground[j])<52&&Math.abs(ground[j+1])<48))low=false
+ }
+ const g=low?yard:fixed
+ for(let j=i;j<i+9;j++){g.p.push(ground[j]);g.n.push(groups[0].n[j])}
+ for(let j=i*2/3;j<i*2/3+6;j++)g.m.push(groups[0].m[j])
+}
+groups[0]=fixed
+groups.push(yard)
+const objects=groups.map((g,i)=>{const geo=new T.BufferGeometry();for(let [name,arr,size] of [['position',g.p,3],['normal',g.n,3],['kind',g.m,2]])geo.setAttribute(name,new T.Float32BufferAttribute(arr,size));let obj=new T.Mesh(geo,material),pivot=new T.Group();if(i===1)obj.position.z=-25;if(i===2||i===3)obj.position.set(16,i===2?-5:5,0);pivot.add(obj);scene.add(pivot);return pivot})
+const yardMesh=objects[4].children[0]
+const atlasSize=innerWidth<700&&!output?1024:2048
+const atlas=new T.WebGLRenderTarget(atlasSize,atlasSize,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+const top=new T.OrthographicCamera(-368,368,368,-368,1,100)
+top.position.set(-160,0,60)
+const bake=new T.Scene()
+const roofShader=new T.ShaderMaterial({
+ side:T.DoubleSide,
+ vertexShader:`attribute vec2 kind;varying float tone;
+ void main(){
+ tone=kind.y*(.195+.164*max(normal.z,0.)+.046*normal.x);
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+ }`,
+ fragmentShader:`varying float tone;
+ void main(){gl_FragColor=vec4(vec3(.976,1.,1.035)*tone,1.);}`
+})
+bake.add(new T.Mesh(yardMesh.geometry,roofShader))
+renderer.setRenderTarget(atlas)
+renderer.setClearColor(0,0);renderer.render(bake,top)
+renderer.setRenderTarget(null);renderer.setClearColor(0,1)
+roofShader.dispose()
+uniforms.yardMap.value=atlas.texture
+// Compress parallax as small fittings merge into their filtered plan view.
+const yardMaterial=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
+ vertexShader:material.vertexShader.replace('void main(){','uniform float yardFade;void main(){').replace('p=position;', 'p=position;p.z*=1.-yardFade;'),
+ fragmentShader:material.fragmentShader.replace('float shade=visibility',`
+ vec2 yardUV=.5+(w.xy+vec2(160.,0.))/736.;
+ vec4 roof=texture2D(yardMap,yardUV);
+ c=mix(c,roof.rgb/max(.001,roof.a),yardFade);
+ float shade=visibility`)
+})
+yardMesh.material=yardMaterial
 const env=new T.Mesh(new T.SphereGeometry(14500,48,32),new T.ShaderMaterial({uniforms,side:T.BackSide,vertexShader:`
 varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`,fragmentShader:common+`
 varying vec3 dir;
@@ -539,12 +638,19 @@ void main(){
   float macro=fb(land*.0011),grain=fb(p*.13),fine=noise2d(p*.95);
   float coast=land.x-610.+110.*sin(land.y*.00054)+44.*(macro-.48)+3.*grain;
   float ripple=fb(p*vec2(.09,.48)+vec2(.035,-.34)*clock);
-  float glint=pow(1.+d.z,3.);
+  float glint=pow(max(0.,1.+d.z),3.);
+  float pixel=max(.001,length(fwidth(p)));
+  float detail=1.-smoothstep(.23,2.6,pixel);
   vec3 water=mix(vec3(.24,.305,.315),haze,.16+.5*glint)+.105*(ripple-.5)+.04*(macro-.5);
+  vec3 reflected=skyColor(normalize(vec3(d.xy,-d.z)),3.5);
+  water=mix(water,reflected,.15+.32*glint);
+  water+=vec3(.12,.116,.095)*pow(max(0.,dot(vec3(d.xy,-d.z),bright)),14.)*(.42+ripple);
   if(coast>0.){
    float shoal=fb(land*vec2(.026,.009));
    water+=vec3(-.058,.038,.017)*shoal+.07*(shoal-.5);
    float waves=sin(.32*coast+4.*grain+1.2*clock+macro*15.);
+   float breaker=sin(.157*coast+shoal*7.+clock*.95+land.y*.019);
+   water+=vec3(.32,.34,.33)*smoothstep(.62,.99,breaker)*exp(-coast*.008)*smoothstep(.26,.64,grain);
    c=water+vec3(-.03,.021,.047)+((.20+.42*shoal)*smoothstep(.44,.98,waves)+.16)*exp(-coast*.017)*(.4+grain);
   }else{
    float bend=land.y+46.*sin(.004*land.x+.003*land.y)+21.*sin(.009*land.y+.001*land.x)+.16*land.x+86.*sin(land.x*.0015)+58.*(macro-.5);
@@ -563,7 +669,12 @@ void main(){
    float channel=abs(sin(bend*.041+land.x*.006+macro*11.+grain*.28));
    level-=smoothstep(-2100.,-950.,land.x)*(1.-smoothstep(-300.,80.,coast))*
           (1.-smoothstep(.01,.19,channel))*min(58.,17.+47.*macro);
-   float wet=smoothstep(-1.4,1.4,level);
+   // Marsh fingers and offshore sandbars continue past the original lagoon.
+   float ridge=fb(land*vec2(.00087,.0041)+vec2(24.,13.));
+   float flats=185.*(ridge-.49)+73.*(macro-.52)-.024*abs(land.x+3820.);
+   level=max(level,flats*smoothstep(1700.,2450.,-land.x)-95.*(1.-smoothstep(1700.,2450.,-land.x)));
+   float bank=1.4+min(16.,pixel*.45);
+   float wet=smoothstep(-bank,bank,level);
    vec3 mud=mix(vec3(.36,.32,.275),vec3(.61,.56,.5),grain);
    vec3 scrub=mix(vec3(.122,.146,.119),vec3(.31,.32,.217),macro*.5+grain*.5);
    c=mix(mud,scrub,smoothstep(4.,25.,level+12.*(grain-.5)));
@@ -574,43 +685,67 @@ void main(){
    c=mix(water+vec3(.012,-.018,-.02),c,wet);
    c*=1.-.28*exp(-abs(level-1.)*.45);
    c=mix(c,mud+.12,smoothstep(-39.,-14.,coast));
+   float cause=p.y+378.+.115*p.x+38.*sin(p.x*.0017);
+   float yardEdge=max(abs(p.x+2775.)-432.,abs(cause-140.)-125.);
+   if(yardEdge<26.){
+    vec3 fill=mix(mud,vec3(.41,.405,.385),.57+.25*grain);
+    if(abs(fract((p.x+17.)/92.)-.5)<.064||abs(cause-40.)<6.)fill*=.72;
+    c=mix(fill,c,smoothstep(-4.,26.,yardEdge+14.*(grain-.5)));
+   }
    float road=abs(p.y+378.+.115*p.x+38.*sin(p.x*.0017));
-   if(p.x<130.&&road<26.){
-    c=road<6.?vec3(.245,.248,.24):mud*(.84+grain*.35);
-    if(abs(road-5.)<.38||road<.24&&fract(p.x*.08)<.55)c+=.33;
+   if(p.x<130.&&road<42.){
+    vec3 gravel=mud*(.75+grain*.38);
+    vec3 verge=mix(gravel,water*.82,smoothstep(13.,17.,road)*(1.-smoothstep(21.,26.,road)));
+    c=mix(mix(vec3(.245,.248,.24),verge,smoothstep(5.6,6.4,road)),c,smoothstep(26.,40.,road+4.*grain));
+    c+=.33*detail*(1.-smoothstep(.12,.42+pixel*.3,abs(road-5.)));
    }
   }
   float boundary=max(abs(p.x+160.)-360.,abs(p.y)-330.);
   vec3 marsh=c;
   if(boundary<14.){
    
-   vec2 slab=abs(fract(p/8.)-.5);
+   vec2 slab=abs(fract(p/vec2(7.8,11.4))-.5);
    float joint=max(slab.x,slab.y);
    float wear=fb(p*.033);
-   c=vec3(.49,.476,.454)*(.59+.51*wear+.22*grain+.13*fine-.16*smoothstep(.477,.5,joint));
+   c=vec3(.49,.476,.454)*(.59+.51*wear+.22*grain+.13*fine-.13*detail*smoothstep(.477,.5,joint));
    float road=min(min(abs(p.y+68.),abs(p.x+76.)),min(abs(p.y-132.),abs(p.x-74.-12.*sin(p.y*.015))));
-   if(road<6.6)c*=.49+.14*grain;
-   if(abs(road-5.8)<.16)c+=.24;
-   if(road<.16&&fract((p.x+p.y)*.09)>.4)c+=vec3(.39,.3,.16);
+   float aa=clamp(pixel*.39,.04,2.7);
+   c*=mix(.49+.14*grain,1.,smoothstep(6.6-aa,6.6+aa,road));
+   float paint=.16/max(.16,aa);
+   c+=.24*paint*(1.-smoothstep(.09,.16+aa,abs(road-5.8)));
+   float dash=smoothstep(-.12,.12,.29-abs(fract((p.x+p.y)*.09)-.5));
+   c+=vec3(.39,.3,.16)*paint*dash*(1.-smoothstep(.09,.16+aa,road));
    // Concrete repairs, apron striping, rubber and radial exhaust staining.
    float pad=length(p-vec2(1.,0.));
    float runoff=fb(vec2(p.x*.15,p.y*.022));
-   c*=.91+.17*noise2d(floor(p/8.))+.14*(runoff-.5);
+   c*=.964+.061*noise2d(floor(p/vec2(7.8,11.4)))+.14*(runoff-.5);
+   float patched=fb(p*.012+vec2(9.,14.));
+   c=mix(c,c*vec3(.78,.79,.81),smoothstep(.49,.68,patched)*.74);
+   float edge=abs(boundary+14.+4.*grain);
+   if(edge<8.)c*=.69+.28*grain;
+   // Service spurs, shoulders and a drainage strip between the vessel rows.
+   float spur=min(abs(p.x-119.),abs(p.x+258.));
+   if(p.y> -304.&&p.y<305.)c*=mix(.63+.12*grain,1.,smoothstep(5.-aa,5.+aa,spur));
+   if(p.y>6.&&p.y<282.)c*=mix(.53,1.,smoothstep(1.4-aa,1.4+aa,abs(p.x-111.)));
+   if(p.y< -268.&&p.y> -296.&&p.x<140.)c*=.84;
+   float track=abs(length((p-vec2(-146.,-113.))*vec2(.66,1.))-38.);
+   c*=1.-.14*(1.-smoothstep(.25,1.2,abs(track-1.3)))*grain;
    c*=1.-(.55+.31*grain)*(1.-smoothstep(7.,39.+12.*wear,pad));
-   if(abs(pad-31.)<.26||abs(pad-34.)<.12)c=mix(c,vec3(.76,.68,.49),.64);
+   c=mix(c,vec3(.76,.68,.49),.64*paint*(1.-smoothstep(.07,.2+aa,min(abs(pad-31.),abs(pad-34.)))));
    if(road<5.4)c*=1.-.22*exp(-pow(abs(abs(road-3.)-1.)*2.6,2.));
    if(p.x>154.&&p.x<184.&&p.y> -265.&&p.y< -108.){
     c*=.76;
-    if(abs(fract((p.y+264.)/17.)-.5)>.486||abs(p.x-169.)<.16)c+=vec3(.32,.29,.18);
+    c+=vec3(.32,.29,.18)*paint*(1.-smoothstep(.08,.2+aa,min(abs(fract((p.y+264.)/17.+.5)-.5)*17.,abs(p.x-169.))));
    }
    float ao=texture2D(padAO,.5+(p+vec2(160.,0.))*1.4/1024.).r;
    c*=visibility(vec3(p,0.))*(.43+.57*ao)*(.63+.37*smoothstep(14.,52.,length(p+vec2(23,0))));
+   vec4 equipment=texture2D(yardMap,.5+(p+vec2(160.,0.))/736.);
+   c=c*(1.-yardFade*equipment.a)+yardFade*equipment.rgb;
    float dust=smoothstep(18.,22.,clock)*(1.-smoothstep(24.,33.,clock));
    c=mix(c,vec3(.65,.61,.56),dust*.68*smoothstep(.27,.73,fb(p*.022-normalize(p)*(clock-16.)*.42))*(1.-smoothstep(40.,200.,length(p))));
   }
   c=mix(c,marsh,smoothstep(-7.,12.,boundary+11.*(grain-.5)));
-  float shadeCloud=fb(p*.00056+vec2(.011*clock,2.4));
-  c*=.76+.17*macro+.26*shadeCloud;
+  c*=(.925+.15*macro)*cloudLight(p);
   c*=vec3(.989,1.,1.013);
   c=mix(c,haze,1.-exp(-.000185*depth));
 
@@ -875,6 +1010,9 @@ if(mode===2)aim.z+=14.*T.MathUtils.smoothstep(t,21,24)
 if(mode===3)aim.z+=14.*T.MathUtils.smoothstep(t,21,23.8)
 let d=aim.sub(cam.position).normalize(),p=T.MathUtils.clamp(Math.asin(d.z)+el,-1.55,1.55),a=Math.atan2(d.y,d.x)+az
 target=cam.position.clone().add(vec(Math.cos(a)*Math.cos(p),Math.sin(a)*Math.cos(p),Math.sin(p)));fov=86*zoom}
+// Increase usable depth precision when the camera is clear of the pad.
+const clearance=Math.min(cam.position.z-155,cam.position.distanceTo(center)-33)
+cam.near=Math.max(.12,Math.min(16,clearance*.55))
 cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position)
 const axis=vec(0,0,1).applyQuaternion(objects[1].quaternion)
 uniforms.jetAxis.value.copy(axis)
@@ -899,14 +1037,19 @@ if(vent.visible){
  vent.scale.set(9+age*6,11+age*7,1)
  vent.quaternion.copy(cam.quaternion)
 }
-if(shadowFrame!==i){
- shadowFrame=i
+const farYard=T.MathUtils.smoothstep(cam.position.z,410,790)
+uniforms.yardFade.value=farYard
+objects[4].visible=farYard<1
+// Above the shadow frustum the pad shadow is static.
+const shadowKey=center.z>450?(farYard===1?-2:-3):i
+if(shadowFrame!==shadowKey){
+ shadowFrame=shadowKey
  const steam=vent.visible;vent.visible=false;env.visible=false;flame.visible=false;scene.overrideMaterial=depthPass
  wisps.forEach(m=>m.layers.set(1));renderer.setRenderTarget(shadow);renderer.render(scene,lightCam);renderer.setRenderTarget(null)
  wisps.forEach(m=>m.layers.set(0));scene.overrideMaterial=null;vent.visible=steam;env.visible=true;flame.visible=h>.05
 }
 // Sample the surrounding launch site without reflecting the ship back onto itself.
-if(probeFrame<0||Math.abs(i-probeFrame)>=(center.z>250?65:14)){
+if(probeFrame<0||Math.abs(i-probeFrame)>=(center.z>250?32*12:32*4)){
  probeFrame=i
  const steam=vent.visible
  objects[1].visible=false;vent.visible=false;uniforms.probe.value=null
