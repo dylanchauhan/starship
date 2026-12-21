@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Starship Flight 15</title>
 <meta name="description" content="Watch Ship 42 return in 4K or ride the catch arm in a 33-second interactive reconstruction of Starship Flight 15.">
-<meta property="og:title" content="Starship Flight 15"><meta property="og:image" content="https://dylanchauhan.github.io/starship/starbase.jpg"><meta property="og:description" content="33 seconds. Four cameras. Watch in 4K or take control of the catch.">
+<meta property="og:title" content="Starship Flight 15"><meta property="og:image" content="https://dylanchauhan.github.io/starship/coastal.jpg"><meta property="og:description" content="33 seconds. Four cameras. Watch in 4K or take control of the catch.">
 <style>
 @font-face{font-family:Barlow;src:url('light.woff2') format('woff2');font-weight:300;font-display:swap}
 :root{--panel:#0b121b;--ink:#f3f3fa}
@@ -111,10 +111,25 @@ header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-a
 #rates button[aria-pressed=true]{background:#ffffff24}
 #filmPlay[data-on=true] .play,#filmPlay[data-on=false] .pause,#filmSound[data-on=true] .silent,#filmSound[data-on=false] .waves{display:none}
 @media(max-width:460px){.transport{--control:34px;gap:2px}.transport button{height:38px}#filmBar{padding-inline:16px;font-size:12px;letter-spacing:.03em}#level{width:12vw}}
+@media(max-height:555px) and (min-width:570px){
+ #guide{width:min(680px,94vw);overflow:auto;padding:10px 20px}
+ #guide h2{margin-bottom:5px}
+ #guide dl{grid-template-columns:1fr auto 30px 1fr auto;font-size:13px}
+ #guide dt:nth-of-type(n+7){grid-column:4}
+ #guide dd:nth-of-type(n+7){grid-column:5}
+ #guide :is(dt,dd){padding:clamp(3px,1.5vh,8px) 0}
+ #guide :is(dt,dd):nth-of-type(7){grid-row:1}
+ #guide :is(dt,dd):nth-of-type(8){grid-row:2}
+ #guide :is(dt,dd):nth-of-type(9){grid-row:3}
+ #guide :is(dt,dd):nth-of-type(10){grid-row:4}
+ #guide :is(dt,dd):nth-of-type(11){grid-row:5}
+ #guide dt:nth-of-type(-n+6){grid-column:1}
+ #guide dd:nth-of-type(-n+6){grid-column:2}
+}
 </style></head>
 <body><main><header><h1>Starship Flight 15</h1><nav><a href="https://www.linkedin.com/in/dylan-chauhan/" target="_blank" rel="noopener noreferrer">Dylan Chauhan</a><a href="https://github.com/dylanchauhan/starship">GitHub</a></nav></header>
 <div class="row"><button id="start">Explore in 3D<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button><button id="watch">Watch 4K<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button></div>
-<img src="starbase.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"><a class="credit" href="imagery.txt" target="_blank" rel="noopener">Contains modified Copernicus Sentinel data 2026 · USGS</a></main><div id="screen" hidden><div class="top"><div id="view"><button data-key="1" aria-label="Film">Film</button><button data-key="2" aria-label="Orbit">Orbit</button><button data-key="3" aria-label="Tower">Tower</button><button data-key="4" aria-label="Ride arm">Ride arm</button></div><div id="readings"><div id="stats"></div><div id="lookStatus" role="status"></div></div><button id="closeBtn" aria-keyshortcuts="Escape" data-on="false" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 5L19 19M19 5L5 19"/></svg></button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><button id="controls" aria-haspopup="dialog" aria-controls="guide">Controls</button><button id="pause" data-on="false" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3L21 12 6 21Z"/><path class="pause" d="M5.75 4h3.5v16h-3.5ZM14.75 4h3.5v16h-3.5Z"/></svg></button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute" data-on="false" aria-label="Unmute" title="Unmute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="line waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="line silent" d="M16 9L22 15M22 9L16 15"/></svg></button><button id="catchBtn">Catch</button></div>
+<img src="coastal.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"><a class="credit" href="imagery.txt" target="_blank" rel="noopener">Contains modified Copernicus Sentinel data 2026 · USGS</a></main><div id="screen" hidden><div class="top"><div id="view"><button data-key="1" aria-label="Film">Film</button><button data-key="2" aria-label="Orbit">Orbit</button><button data-key="3" aria-label="Tower">Tower</button><button data-key="4" aria-label="Ride arm">Ride arm</button></div><div id="readings"><div id="stats"></div><div id="lookStatus" role="status"></div></div><button id="closeBtn" aria-keyshortcuts="Escape" data-on="false" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 5L19 19M19 5L5 19"/></svg></button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><button id="controls" aria-haspopup="dialog" aria-controls="guide">Controls</button><button id="pause" data-on="false" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3L21 12 6 21Z"/><path class="pause" d="M5.75 4h3.5v16h-3.5ZM14.75 4h3.5v16h-3.5Z"/></svg></button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute" data-on="false" aria-label="Unmute" title="Unmute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="line waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="line silent" d="M16 9L22 15M22 9L16 15"/></svg></button><button id="catchBtn">Catch</button></div>
 
 <div id="filmBar" hidden>
  <div class="transport">
@@ -277,9 +292,9 @@ async function open(mode){
  screen.classList.toggle('pristine',!mode)
  screen.classList.toggle('idle',!mode)
  screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=4sat1')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(mode){sim??=await (await import('./replay.js?v=4lens1')).init();if(id!==session)return;sim.start();msg.textContent='';return}
 if(!url){
- url='Flight15-Starbase.mp4'
+ url='Flight15-Coastal.mp4'
  v.src=url
 }
 if(id!==session)return;msg.classList.remove('loading');msg.textContent='';v.currentTime=0;filmBar.hidden=false;refresh();tick();v.play().catch(()=>{if(id===session){wake();refresh()}})

@@ -5,6 +5,34 @@ cam.up.set(0,0,1);const ceiling=()=>Math.min(devicePixelRatio,2,Math.sqrt(829440
 let quality=output?1:ceiling(),budgetStart=0,frames=0,shadowFrame=-1
 // Resizing WebGL clears its backbuffer. Only resize immediately before drawing,
 // never after rendering. Measure the actual pixel dimensions on both axes.
+// Apply the same optical response to the film and interactive view, before UI.
+const sensor=new T.WebGLRenderTarget(1,1,{samples:output?4:innerWidth<700?0:2})
+const lensCamera=new T.OrthographicCamera(-1,1,1,-1,0,1)
+const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+ depthWrite:false,depthTest:false,uniforms:{image:{value:sensor.texture},time:{value:0}},
+ vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+ fragmentShader:`varying vec2 v;uniform sampler2D image;uniform float time;
+ void main(){
+  vec2 px=1./vec2(textureSize(image,0));
+  vec3 c=texture2D(image,v).rgb;
+  vec3 soft=vec3(0.),halation=vec3(0.);
+  for(int i=0;i<6;i++){
+   float a=float(i)*1.0472;
+   vec2 o=vec2(cos(a),sin(a))*px;
+   soft+=texture2D(image,v+o*.91).rgb;
+   vec3 b=texture2D(image,v+o*max(2.,.0025/px.y)).rgb;
+   halation+=max(b-.82,0.);
+  }
+  c=mix(c,soft/6.,.31)+halation*.064;
+  float l=dot(c,vec3(.24,.65,.11));
+  c=mix(vec3(l),c,.91);
+  c=c*(1.055-.058*dot(v-.5,v-.5))-.024+.039*exp(-c*17.);
+  c+=vec3(-.008,.004,.002)*smoothstep(.17,.69,l);
+  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))+floor(time*60.)*.091));
+  gl_FragColor=vec4(c+.011*(grain-.5),1.);
+ }`
+}))
+lens.frustumCulled=false
 function prepareFrame(){
  const w=output?.width||Math.max(innerWidth,1),h=output?.height||Math.max(innerHeight,1)
  if(!output)quality=Math.min(quality,ceiling())
@@ -216,6 +244,56 @@ for(let id=2;id<=3;id++){
   for(const dx of [-.35,.35])pipe(id,vec(x+dx,y-.4,127.08),vec(x+dx,y+.4,127.08),.21,1.32)
  }
  for(let j=0;j<3;j++)pipe(id,vec(-14,side*6.94,126.4-.13*j),vec(9,side*6.94,126.4-.13*j),.045,1.12)
+}
+// Panelized elevator shaft, guide rails, landings and hoist cables.
+for(let k=0;k<20;k++){
+ const z=3.5+k*7
+ box(0,-25.7,0,z,4.1,5.7,6.96,.76+.09*Math.sin(k*7))
+ box(0,-25.7,0,z+3.38,4.32,5.94,.14,.43)
+ for(const sign of [-1,1]){
+  box(0,-24,sign*7.6,z-3.4,15.5,1.22,.16,.62)
+  for(const dz of [.62,1.16])box(0,-24,sign*8.19,z-3.4+dz,15.6,.055,.054,1.38)
+  for(let i=0;i<9;i++)box(0,-31.6+i*1.9,sign*8.19,z-2.84,.055,.06,1.18,.93)
+  if(k<10)box(0,-24,sign*8.13,z,14.6,.15,6.95,1.04+.12*Math.sin(k*1.8))
+ }
+}
+for(const sign of [-1,1]){
+ for(let i=0;i<6;i++){
+  const y=sign*(4.02+.28*i)
+  pipe(0,vec(-16.5,y,7),vec(-16.5,y,141),.074,.47)
+ }
+ for(let i=0;i<16;i++)box(0,-24+sign*8.14,i-7.5,142,.17,.096,6.2,1.53)
+ for(let i=0;i<20;i++)box(0,-31.6+.8*i,sign*8.22,139.1,.36,.43,.52,.59)
+ for(let i=0;i<3;i++){
+  const z=139.12+i*2.95
+  box(0,-24,sign*8.19,z,16.4,.16,.12,1.07)
+ }
+}
+// Bunded tank cells, insulated transfer lines, pumps and compressor sheds.
+for(const [x,y] of [[-309,40],[-385,196],[-205,213],[-318,-123]]){
+ for(const side of [-1,1]){
+  box(0,x,y+side*29,1.7,89,.52,3.4,1.14)
+  box(0,x+side*44,y,1.7,.52,58,3.4,1.12)
+ }
+ for(let i=0;i<7;i++){
+  const b=y-22+i*6
+  pipe(0,vec(x-37,b,3.4),vec(x-4,b,3.4),2.74,1.79+.13*Math.cos(i))
+  for(const dx of [-34,-10])box(0,x+dx,b,.74,.75,5.3,1.48,.77)
+  pipe(0,vec(x-5,b,3.4),vec(x+9,b,3.4),.32,1.42)
+  for(let j=0;j<5;j++){
+   const a=x+11+j*6
+   box(0,a,b,1.85,4.6,4.5,3.7,.47+.23*Math.cos(i*j))
+   pipe(0,vec(a,b,3.7),vec(a,b,4.12),1.68,.95)
+   pipe(0,vec(a,b,4.12),vec(a,b,4.16),1.47,.29)
+  }
+ }
+ for(let k=0;k<6;k++)pipe(0,vec(x+2+k*.76,y-26,5),vec(x+2+k*.76,y+26,5),.28,1.41)
+}
+for(const y of [81,201]){
+ box(0,61,y,4.4,39,28,8.8,1.32)
+ box(0,61,y,8.9,41,30,.32,1.83)
+ for(let i=0;i<17;i++)box(0,43+i*2.25,y,9.12,.13,29,.22,1.25)
+ for(let i=0;i<5;i++)box(0,46+i*7.4,y-14.1,3.3,5.6,.26,6.6,.51)
 }
 // Project the pad geometry into a blurred contact-occlusion map.
 const aoCanvas=document.createElement('canvas')
@@ -471,14 +549,17 @@ void main(){
   float phase=oxide*12.+2.5*abs(dot(N,V))+z*.09;
   vec3 temper=vec3(cos(phase),.36*cos(phase+.65),-cos(phase+.19));
   temper*=.41+.55*burn+.29*step(4.62,abs(p.y));
-  c=steel*(vec3(.928,.923,.921)+.061*temper)*(.83+.18*band+.18*streak)+.082*hot+.069*rim+.019*(grain-.5);
+  c=steel*(vec3(.975,.963,.942)+.093*temper)*(.83+.12*band+.25*streak)+.082*hot+.069*rim+.019*(grain-.5);
   // Broad cloud highlights and grazing reflection on brushed steel.
   float fresnel=pow(1.-clamp(abs(dot(N,V)),0.,1.),5.);
   c=mix(c,steel*(.97+.14*hot),.44*fresnel);
   c+=vec3(1.,.958,.91)*(.095*hot+.054*pow(max(0.,dot(R,bright)),76.));
   c+=.027*temper*(.37+burn);
   c*=1.-.55*burn*(.47+.56*streak+.28*lines);
-  c=mix(c,diffuse*.94,.175+.09*burn);
+  c=mix(c,diffuse*.86,.101+.078*burn);
+  float heat=fb(uv*vec2(1.9,.092)+.15*grain);
+  c*=1.-.25*burn*smoothstep(.24,.66,heat);
+  c+=vec3(.065,.043,.015)*smoothstep(.57,.75,heat)*smoothstep(26.,38.,z);
   float weld=1.-smoothstep(.005,.021+fwidth(row)*.3,.5-ring);
   c*=1.-.24*weld+.09*exp(-abs(ring-.47)*94.);
   float rivet=length(vec2(fract(uv.x*6.)-.5,(ring-.438)*9.));
@@ -503,8 +584,8 @@ void main(){
   float tile=noise2d(floor((q-delta)*2.+.5));
   float ash=fb(uv*vec2(.69,2.7)+.28*lines);
   float glazing=smoothstep(.51,.76,ash)*smoothstep(33.,50.,z);
-  c=vec3(.061,.072,.079)*(.49+.74*l+.32*tile-.4*seam)+.012*grain+.019*lines+.017*burn+.071*rim;
-  c+=vec3(.12,.14,.17)*glazing*(.25+rim+tile*.5);
+  c=vec3(.048,.059,.064)*(.49+.74*l+.32*tile-.4*seam)+.012*grain+.019*lines+.017*burn+.049*rim;
+  c+=vec3(.17,.19,.22)*glazing*(.25+rim+tile*.5);
   if(m==2.&&abs(p.y)>4.5)c*=.85+.16*noise2d(p.yz*3.);
  }
  // Resolve a single unbroken coordinate across the leeward meridian.
@@ -556,7 +637,14 @@ void main(){
   c*=.93+.11*sin(facade.x*17.);
   if(abs(fract(facade.x*.24)-.5)<.27&&abs(facade.y-1.98)<.46)c*=.48;
  }
- if(m==0.&&w.z>100.)c*=.84;
+ if(m==0.&&w.z>10.){
+  float shaft=1.-smoothstep(5.,8.5,max(abs(w.x+24.),abs(w.y)));
+  c*=1.-.43*shaft;
+  float grime=fb(vec2((w.x+w.y)*1.8,w.z*.19));
+  c*=.79+.37*grime;
+  if(w.z>138.&&abs(N.z)<.15)c*=1.29;
+  if(w.x> -16.&&w.x<15.&&w.z>104.)c*=.64;
+ }
  if(m==0.&&abs(z-126.875)<.015&&abs(N.z)>.9&&abs(p.y)>5.3&&abs(p.y)<7.1){
   vec2 grid=abs(fract(p.xy*vec2(11.,24.))-.5);
   float fade=1.-smoothstep(.2,1.,length(fwidth(p.xy)*18.));
@@ -667,6 +755,8 @@ void main(){
   float detail=1.-smoothstep(.23,2.6,pixel);
   wide=mix(wide,vec3(dot(wide,vec3(.28,.6,.12))),.35)*.8+.047;
   c=mix(wide,aerial*.88,coverage(midUV));
+  float canopy=1.-smoothstep(.35,.72,c.g);
+  c*=mix(vec3(.89,.91,.92),vec3(.76,.88,.78),canopy);
   float offshore=p.x+.092*p.y-432.;
   float ocean=smoothstep(-14.,55.,offshore);
   float glint=pow(max(0.,1.+d.z),3.);
@@ -674,6 +764,9 @@ void main(){
   vec3 reflected=skyColor(vec3(d.xy,-d.z),3.5);
   vec3 gulf=mix(vec3(.226,.33,.355),reflected,.22+.37*glint);
   gulf+=.115*(ripple-.5)+.055*(macro-.5);
+  float wash=offshore+6.*(macro-.5)+1.6*(grain-.5);
+  float foam=pow(.5+.5*sin(.37*wash+.7*clock+2.*ripple),5.);
+  gulf+=.32*foam*smoothstep(0.,19.,wash)*(1.-smoothstep(22.,86.,wash));
   gulf+=.12*(1.-smoothstep(0.,110.,abs(offshore)))*grain;
   c=mix(c,gulf,ocean*.88);
   c*=1.+.085*(grain-.5)*detail;
@@ -770,7 +863,7 @@ const flame=new T.Mesh(new T.BoxGeometry(20,20,1),new T.ShaderMaterial({
    // Advect ignition overpressure and alternating bright/dark shock cells.
    float burst=exp(-pow(abs(lag-6.17)*12.,2.))+.72*exp(-pow(abs(lag-17.73)*13.,2.));
    float train=sin(lag*42.+sin(lag*16.)*.82);
-   vec2 uv=vec2(r.x*.56+r.y*.39,r.z*.39-clock*25.);
+   vec2 uv=vec2(r.x*.56+r.y*.39,r.z*.52-clock*32.);
    float n=noise2d(uv)+.5*noise2d(uv*2.3-r.y*.43)+.25*noise2d(uv*4.2);
    float packet=noise2d(vec2(lag*13.,4.8));
    vec2 sway=vec2(sin(lag*12.5),cos(lag*17.1))*.92+vec2(n-.87,noise2d(uv*.64+7.)-.5)*3.6;
@@ -778,14 +871,14 @@ const flame=new T.Mesh(new T.BoxGeometry(20,20,1),new T.ShaderMaterial({
    float radial=length(xy);
    float bell=min(length(xy-vec2(1.14,0.)),length(vec2(xy.x+.57,abs(xy.y)-.987)));
    float radius=mix(bell,radial,smoothstep(0.,.18,z));
-   float width=mix(.54,1.36,smoothstep(0.,.17,z))+z*z*2.15;
-   float cells=.5+.5*cos(r.z*(1.74-.5*z)-clock*7.5+2.15*packet+n);
+   float width=mix(.54,1.44,smoothstep(0.,.17,z))+z*z*2.15;
+   float cells=.5+.5*cos(r.z*(1.74-.5*z)-clock*7.5+2.15*packet+n*(1.+3.*z));
    width*=.84+.087*cells+.25*packet+.27*z*n+.43*burst+.048*train;
    float d=radius/width;
    float fade=1.-smoothstep(.37,.82+.13*n,z);
    float cloud=exp(-d*d)*fade*stride;
    mass+=cloud*(.41+.49*n*n)*(.67+.78*packet);
-   core+=cloud*exp(-d*d*1.6)*(.58+cells*cells*1.34+burst*1.5)*exp(-z*2.7);
+   core+=cloud*exp(-d*d*1.6)*(.81+cells*cells*.82+burst*1.5)*exp(-z*2.7);
    mist+=exp(-.24*d*d)*fade*stride*.094*n;
    float tongue=smoothstep(0.,13.,r.z);
    vec2 side=r.xy+vec2(4.9,-1.9)*tongue+sway*(.38+tongue);
@@ -794,9 +887,9 @@ const flame=new T.Mesh(new T.BoxGeometry(20,20,1),new T.ShaderMaterial({
    flames+=stride*shell*(burst+.19*flare)*smoothstep(.59,1.3,n);
    flames+=stride*blaze*smoothstep(.22,1.19,n+.42*packet)*flare*(1.-smoothstep(8.,19.,r.z))*smoothstep(0.,3.,r.z);
   }
-  vec3 tint=mix(vec3(.91,.80,.985),vec3(1.,.52,.24),smoothstep(.5,.94,along));
+  vec3 tint=mix(vec3(.97,.87,.99),vec3(1.,.65,.44),smoothstep(.62,.97,along));
   vec3 color=tint+.30*(1.-exp(-core));
-  float alpha=1.-exp(-fire*(mass*.62+core*1.03+mist*.55));
+  float alpha=1.-exp(-fire*(mass*.77+core*1.18+mist*.39));
   float hot=1.-exp(-flames*fire*2.4);
   vec3 amber=mix(vec3(1.,.39,.085),vec3(1.,.995,.91),smoothstep(.31,.99,hot));
   color=mix(color,amber,hot/(hot+alpha*(1.-hot)+.001));
@@ -974,7 +1067,7 @@ const flash=spike+pulse(6.68,.13)*.59+pulse(10.68,.16)*.65+pulse(12.17,.19)*.84+
 const flutter=.09*gust(t*11.1,31)+.052*gust(t*23,7)
 uniforms.flare.value=flash*(.92+gust(t*21,23)*.38)
 uniforms.fire.value=power*(1+flutter+.52*flash)
-const h=power*(59+24*spike+7*flash)*(1+flutter+.07*gust(t*4.3,65))*(1-.32*T.MathUtils.smoothstep(t,15,21))
+const h=power*(64+24*spike+7*flash)*(1+flutter+.07*gust(t*4.3,65))*(1-.32*T.MathUtils.smoothstep(t,15,21))
 flame.visible=h>.05;flame.scale.z=h;plumeUniforms.extent.value=h;flame.position.z=-25-h/2;flame.material.uniforms.clock.value=t
 const aspect=prepareFrame()
 cam.aspect=aspect;let target=center.clone(),fov=52
@@ -999,9 +1092,9 @@ if(!mode&&t>=12.25&&t<15.75){
  fov=36
 }
 if(!mode&&t>=19.55&&t<22.6){
- cam.position.set(70.-(t-20.)*6.,-278.,145.)
+ cam.position.set(235.-(t-20.)*4.,-352.,150.)
  target.set(-6.,0.,121.+(center.z-144.)*.68)
- fov=34
+ fov=24.6
 }
 // Brief leeward inspection after the load transfers to the arms.
 if(!mode&&t>=26&&t<28){
@@ -1070,7 +1163,12 @@ if(probeFrame<0||Math.abs(i-probeFrame)>=(center.z>250?32*12:32*4)){
  objects[1].visible=true;vent.visible=steam;env.position.copy(cam.position)
  uniforms.probe.value=reflection.texture
 }
+sensor.setSize(canvas.width,canvas.height)
+renderer.setRenderTarget(sensor)
 renderer.render(scene,cam)
+renderer.setRenderTarget(null)
+lens.material.uniforms.time.value=t
+renderer.render(lens,lensCamera)
 if(output)return {speed:i===0?248.4:Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216,altitude:center.z-25,pitch:objects[1].rotation.y}
 frames++
 if(now-budgetStart>1300){
