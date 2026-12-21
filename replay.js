@@ -1,7 +1,7 @@
 import * as T from './three.module.min.js'
-export async function init(output=null){
-const $=s=>document.querySelector(s),canvas=$('canvas'),slider=$('.bar input'),audio=new Audio('sound.m4a'),renderer=new T.WebGLRenderer({canvas,antialias:true}),scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.12,26000),vec=(...a)=>new T.Vector3(...a)
-cam.up.set(0,0,1);const ceiling=()=>Math.min(devicePixelRatio,2,Math.sqrt(8294400/(innerWidth*innerHeight)))
+export async function init(output=null,assets={}){
+const $=s=>document.querySelector(s),canvas=$('canvas'),slider=$('.bar input'),audio=new Audio('sound.m4a'),renderer=new T.WebGLRenderer({canvas,antialias:false}),scene=new T.Scene(),cam=new T.PerspectiveCamera(50,1,.12,26000),vec=(...a)=>new T.Vector3(...a)
+cam.up.set(0,0,1);const ceiling=()=>Math.min(devicePixelRatio,2,Math.sqrt(3950000/(innerWidth*innerHeight)))
 let quality=output?1:ceiling(),budgetStart=0,frames=0,shadowFrame=-1
 // Resizing WebGL clears its backbuffer. Only resize immediately before drawing,
 // never after rendering. Measure the actual pixel dimensions on both axes.
@@ -41,7 +41,7 @@ function prepareFrame(){
  }
  return w/h
 }
-let r=await fetch('flight.gz'),buf=await r.arrayBuffer()
+let r=await fetch(assets['flight.gz']||'flight.gz'),buf=await r.arrayBuffer()
 if(new Uint8Array(buf)[0]===31)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 const motion=new Float32Array(buf,0,1980*32),data=new DataView(buf,1980*128),groups=[0,1,2,3].map(()=>({p:[],n:[],m:[]}))
 for(let i=0;i<data.byteLength;i+=18){let g=groups[data.getUint8(i+17)];for(let j=0;j<3;j++){g.p.push(data.getFloat32(i+4*j,true));g.n.push(data.getInt8(i+12+j)/127)}g.m.push(data.getUint8(i+15),data.getUint8(i+16)*.01)}
@@ -245,6 +245,27 @@ for(let id=2;id<=3;id++){
  }
  for(let j=0;j<3;j++)pipe(id,vec(-14,side*6.94,126.4-.13*j),vec(9,side*6.94,126.4-.13*j),.045,1.12)
 }
+// Rail splice plates, gusset bolts, hoist sheaves and bundled hydraulics.
+for(const sign of [-1,1]){
+ const arm=sign===1?2:3
+ for(const x of [-14.1,-10.5,-6.9,-3.3,.3,3.9,7.5]){
+  box(arm,x,sign*7.06,126.08,.73,.095,.68,.62)
+  for(const dx of [-.24,.24])for(const dz of [-.21,.21])
+   pipe(arm,vec(x+dx,sign*7.1,126.08+dz),vec(x+dx,sign*7.18,126.08+dz),.066,1.38)
+ }
+ for(const y of [5.48,5.78,6.08]){
+  pipe(0,vec(-17.3,sign*(y-.105),139.25),vec(-17.3,sign*(y+.105),139.25),.94,.48)
+  pipe(0,vec(-17.3,sign*(y-.122),139.25),vec(-17.3,sign*(y+.122),139.25),.61,1.15)
+  pipe(0,vec(-16.4,sign*y,139.25),vec(-16.4,sign*y,127.1),.062,.45)
+ }
+ for(let j=0;j<12;j++){
+  const z=8+j*1.82
+  for(const a of [2.5,2.65]){
+   const foot=polar(sign*a,4.54,z)
+   box(1,foot.x,foot.y,z,.13,.34,.095,.91,0,sign*a)
+  }
+ }
+}
 // Panelized elevator shaft, guide rails, landings and hoist cables.
 for(let k=0;k<20;k++){
  const z=3.5+k*7
@@ -403,7 +424,7 @@ for(let j=0;j<hull.p.length;j+=3){
  hull.p[j+1]*=1-.24*f+flap*(.24*f+.092)
 }
 const loader=new T.TextureLoader()
-const [sky,satellite,coastPhoto,localPhoto]=await Promise.all(['sky.jpg','boca-20260823.jpg','boca-3m.jpg','boca-1m.jpg'].map(name=>loader.loadAsync(name)))
+const [sky,satellite,coastPhoto,localPhoto]=await Promise.all(['sky.jpg','boca-20260823.jpg','boca-3m.jpg','boca-1m.jpg'].map(name=>loader.loadAsync(assets[name]||name)))
 for(const photo of [satellite,coastPhoto,localPhoto])photo.anisotropy=4
 sky.wrapS=T.RepeatWrapping
 // Fit diffuse sky irradiance on the six axial directions. Weight texels by
@@ -454,12 +475,12 @@ noise.wrapS=noise.wrapT=T.RepeatWrapping
 noise.generateMipmaps=true;noise.minFilter=T.LinearMipmapLinearFilter;noise.magFilter=T.LinearFilter;noise.needsUpdate=true
 const lightCam=new T.OrthographicCamera(-105,105,105,-105,1,480)
 lightCam.up.set(0,0,1);lightCam.position.copy(daylight.sun).multiplyScalar(273).add(vec(-10,0,100));lightCam.lookAt(-10,0,100);lightCam.updateMatrixWorld()
-const mapSize=output?4096:innerWidth<680?1024:2048
+const mapSize=output?4096:innerWidth<680?1024:1536
 const shadow=new T.WebGLRenderTarget(mapSize,mapSize,{depthTexture:new T.DepthTexture(mapSize,mapSize)})
 const depthPass=new T.MeshDepthMaterial({side:T.DoubleSide})
-const reflection=new T.WebGLCubeRenderTarget(output?256:innerWidth<720?128:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+const reflection=new T.WebGLCubeRenderTarget(output?256:128,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 const capture=new T.CubeCamera(.3,26000,reflection)
-let probeFrame=-1
+let probeFrame=-1,fastWindows=0
 const uniforms={satellite:{value:satellite},coastPhoto:{value:coastPhoto},localPhoto:{value:localPhoto},yardMap:{value:null},yardFade:{value:0},skyBasis:{value:daylight.axes},bright:{value:daylight.sun},inkMap:{value:markings},probe:{value:null},padAO:{value:contact},dome:{value:sky},noiseTex:{value:noise},clock:{value:0},flare:{value:0},fire:{value:0},jetAxis:{value:vec()},engine:{value:vec()},shadowTex:{value:shadow.depthTexture},sunMatrix:{value:new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)}}
 const common=`
 uniform samplerCube probe;
@@ -560,6 +581,13 @@ void main(){
   float heat=fb(uv*vec2(1.9,.092)+.15*grain);
   c*=1.-.25*burn*smoothstep(.24,.66,heat);
   c+=vec3(.065,.043,.015)*smoothstep(.57,.75,heat)*smoothstep(26.,38.,z);
+  // Local discoloration around the weld bead and fine rolling marks.
+  float delta=.5-ring;
+  float resolved=1.-smoothstep(.014,.12,fwidth(row));
+  float anneal=exp(-delta*22.)*(.44+.56*lines);
+  c+=anneal*vec3(.047,.015,-.039)*resolved;
+  c+=.035*(noise2d(uv*vec2(.9,93.))-.5)*resolved;
+  c*=1.-.103*smoothstep(.51,.73,heat)*smoothstep(33.,46.,z);
   float weld=1.-smoothstep(.005,.021+fwidth(row)*.3,.5-ring);
   c*=1.-.24*weld+.09*exp(-abs(ring-.47)*94.);
   float rivet=length(vec2(fract(uv.x*6.)-.5,(ring-.438)*9.));
@@ -587,6 +615,17 @@ void main(){
   c=vec3(.048,.059,.064)*(.49+.74*l+.32*tile-.4*seam)+.012*grain+.019*lines+.017*burn+.049*rim;
   c+=vec3(.17,.19,.22)*glazing*(.25+rim+tile*.5);
   if(m==2.&&abs(p.y)>4.5)c*=.85+.16*noise2d(p.yz*3.);
+ }
+ // The eye can get within two metres of the tip. Use a local polar cap
+ // projection to avoid pinching the cylindrical texture into radial streaks.
+ if(m==1.&&z>51.35&&distance(cameraPosition,w)<5.){
+  vec2 cap=p.xy*(1.+.43*length(p.xy));
+  float soot=fb(cap*3.8);
+  float pores=noise2d(cap*172.);
+  float polish=pow(max(0.,1.-abs(dot(V,N))),2.);
+  vec3 ceramic=vec3(.071,.083,.092)*(.48+.67*l+.6*soot)+.024*(pores-.5);
+  ceramic+=vec3(.085,.102,.126)*polish*(.5+soot);
+  c=mix(c,ceramic,1.-smoothstep(3.,5.,distance(cameraPosition,w)));
  }
  // Resolve a single unbroken coordinate across the leeward meridian.
  float x=atan(-p.y,-p.x)*4.5;
@@ -654,6 +693,11 @@ void main(){
  float shade=visibility(w+N*.08);
  float cloud=cloudLight(w.xy-w.z*bright.xy);
  if(m==0.&&w.z>5.){
+  vec2 sheet=vec2(w.x+w.y,w.z);
+  float closeup=1.-smoothstep(.016,.23,length(fwidth(sheet)));
+  float wash=fb(sheet*vec2(6.,.34));
+  c*=1.+closeup*(.22*(wash-.5)+.046*(noise2d(sheet*29.)-.5));
+  c+=vec3(.047,.013,-.014)*closeup*smoothstep(.61,.78,wash);
   float edgeLight=pow(max(0.,dot(reflect(-V,N),bright)),16.);
   c+=vec3(1.,.96,.9)*.075*edgeLight;
   c*=.89+.11*smoothstep(-.52,.3,N.z);
@@ -870,12 +914,22 @@ const flame=new T.Mesh(new T.BoxGeometry(20,20,1),new T.ShaderMaterial({
    vec2 xy=r.xy+sway*z*(1.11+.23*flare);
    float radial=length(xy);
    float bell=min(length(xy-vec2(1.14,0.)),length(vec2(xy.x+.57,abs(xy.y)-.987)));
-   float radius=mix(bell,radial,smoothstep(0.,.18,z));
+   // Follow the three, two and single engine portions of the landing burn.
+   float two=smoothstep(15.85,16.12,lag);
+   float one=smoothstep(22.87,23.12,lag);
+   float pair=length(vec2(xy.x+.57,abs(xy.y)-.987));
+   float last=length(xy-vec2(-.57,.987));
+   bell=mix(mix(bell,pair,two),last,one);
+   radial=length(xy+vec2(.57*two,-.987*one)*(1.-smoothstep(.19,.72,z)));
+   float radius=mix(bell,radial,smoothstep(.025,.24,z));
    float width=mix(.54,1.44,smoothstep(0.,.17,z))+z*z*2.15;
    float cells=.5+.5*cos(r.z*(1.74-.5*z)-clock*7.5+2.15*packet+n*(1.+3.*z));
+   width*=1.-(.085*two+.13*one)*smoothstep(.02,.23,z);
    width*=.84+.087*cells+.25*packet+.27*z*n+.43*burst+.048*train;
    float d=radius/width;
-   float fade=1.-smoothstep(.37,.82+.13*n,z);
+   float shear=noise2d(vec2(2.2*r.x-1.3*r.y,r.z*1.7-clock*83.));
+   float fade=1.-smoothstep(.34,.72+.145*n+.11*shear,z);
+   d+=z*.39*(shear-.5);
    float cloud=exp(-d*d)*fade*stride;
    mass+=cloud*(.41+.49*n*n)*(.67+.78*packet);
    core+=cloud*exp(-d*d*1.6)*(.81+cells*cells*.82+burst*1.5)*exp(-z*2.7);
@@ -887,9 +941,9 @@ const flame=new T.Mesh(new T.BoxGeometry(20,20,1),new T.ShaderMaterial({
    flames+=stride*shell*(burst+.19*flare)*smoothstep(.59,1.3,n);
    flames+=stride*blaze*smoothstep(.22,1.19,n+.42*packet)*flare*(1.-smoothstep(8.,19.,r.z))*smoothstep(0.,3.,r.z);
   }
-  vec3 tint=mix(vec3(.97,.87,.99),vec3(1.,.65,.44),smoothstep(.62,.97,along));
-  vec3 color=tint+.30*(1.-exp(-core));
-  float alpha=1.-exp(-fire*(mass*.77+core*1.18+mist*.39));
+  vec3 tint=mix(vec3(.955,.855,.98),vec3(1.,.65,.44),smoothstep(.62,.97,along));
+  vec3 color=tint+.205*(1.-exp(-core));
+  float alpha=1.-exp(-fire*(mass*.56+core*1.08+mist*.29));
   float hot=1.-exp(-flames*fire*2.4);
   vec3 amber=mix(vec3(1.,.39,.085),vec3(1.,.995,.91),smoothstep(.31,.99,hot));
   color=mix(color,amber,hot/(hot+alpha*(1.-hot)+.001));
@@ -936,7 +990,7 @@ const wisps=[-1,1].map(sign=>{
 let running=false,playing=true,t=0,prev=0,mode=1,az=-1.9,el=.2,dist=81,zoom=1,id
 const buttons=[...document.querySelectorAll('#view button')]
 function camera(i){
- if(i===0){locked=false;clearNotice()}
+ if(i!==mode){locked=false;clearNotice();hover=null}
  mode=i;az=i===1?-1.9:0;el=i===1?.2:0;zoom=1;dist=81;buttons.forEach((b,j)=>b.classList.toggle('active',j===i))}
 buttons.forEach((b,i)=>{
  b.title=b.textContent+' ('+(i+1)+')'
@@ -1048,8 +1102,15 @@ function attitude(time,pitch,center,ship){
  ship.position.z+=.23*recoil+.09*buffeting*gust(time*2.31,4)
 }
 
+let lastPausedView=''
 function draw(now){
 if(!running)return
+// A paused frame stays on the canvas until input changes its composition.
+if(!output&&!isPlaying()){
+ const view=[t,mode,az,el,dist,zoom,innerWidth,innerHeight,devicePixelRatio].join('/')
+ if(lastPausedView===view){prev=now;budgetStart=frames=0;id=requestAnimationFrame(draw);return}
+ lastPausedView=view
+}else lastPausedView=''
 if(isPlaying()){t=(t+T.MathUtils.clamp((now-prev)/1000,0,.15))%33;if(!audio.muted&&Math.abs(audio.currentTime-t)>.27)sync()}prev=now;slider.value=t
 let i=Math.min(1979,Math.floor(t*60))*32,u=j=>motion[i+j],v=j=>vec(u(j),u(j+1),u(j+2)),center=v(16)
 const blend=t*60-Math.floor(t*60)
@@ -1063,7 +1124,7 @@ const spike=pulse(6.22,.125)
 const thrust=sample(27)
 const power=thrust**.41
 const flash=spike+pulse(6.68,.13)*.59+pulse(10.68,.16)*.65+pulse(12.17,.19)*.84+
- pulse(17.74,.115)+pulse(18.05,.12)*.64+pulse(20.32,.16)+pulse(20.61,.083)*.63+pulse(23.83,.12)*.69
+ pulse(16.08,.105)*.87+pulse(23.04,.095)*.82+pulse(17.74,.115)+pulse(18.05,.12)*.64+pulse(20.32,.16)+pulse(20.61,.083)*.63+pulse(23.83,.12)*.69
 const flutter=.09*gust(t*11.1,31)+.052*gust(t*23,7)
 uniforms.flare.value=flash*(.92+gust(t*21,23)*.38)
 uniforms.fire.value=power*(1+flutter+.52*flash)
@@ -1103,9 +1164,23 @@ if(!mode&&t>=26&&t<28){
  fov=86
 }
 if(mode===1)cam.position.copy(center).addScaledVector(vec(Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)),dist)
-if(mode>=2){if(mode===2)cam.position.set(-15,-7.85,141.65);else cam.position.copy(vec(10,-1.55,128.66).applyQuaternion(objects[3].quaternion).add(objects[3].position))
+cam.up.set(0,0,1)
+if(mode===2){
+ // The tip is 52 m above the skirt and the vehicle pivot is 25 m above it.
+ const ship=objects[1],q=ship.quaternion
+ cam.position.copy(ship.position).add(vec(0,0,28.68).applyQuaternion(q))
+ cam.up.applyQuaternion(q)
+ // Start looking down the coast and turn toward the tower during the flip.
+ const approach=T.MathUtils.smoothstep(t,5.8,13.6)
+ const heading=az+.24+(Math.PI-.24)*approach
+ const tilt=T.MathUtils.clamp(el-.55-.24*approach+.26*T.MathUtils.smoothstep(t,20.4,24.1),-1.564,1.564)
+ const gaze=vec(Math.cos(heading)*Math.cos(tilt),Math.sin(heading)*Math.cos(tilt),Math.sin(tilt))
+ target.copy(cam.position).add(gaze.applyQuaternion(q))
+ fov=91*zoom
+}
+if(mode===3){cam.position.copy(vec(10,-1.55,128.66).applyQuaternion(objects[3].quaternion).add(objects[3].position))
 const aim=center.clone()
-if(mode===2)aim.z+=14.*T.MathUtils.smoothstep(t,21,24)
+
 if(mode===3)aim.z+=14.*T.MathUtils.smoothstep(t,21,23.8)
 let d=aim.sub(cam.position).normalize(),p=T.MathUtils.clamp(Math.asin(d.z)+el,-1.55,1.55),a=Math.atan2(d.y,d.x)+az
 target=cam.position.clone().add(vec(Math.cos(a)*Math.cos(p),Math.sin(a)*Math.cos(p),Math.sin(p)));fov=86*zoom}
@@ -1118,7 +1193,7 @@ if(!mode){
  target.addScaledVector(vec(gust(t*22,6),gust(t*17,12),gust(t*21,32)),tremor*target.distanceTo(cam.position))
 }
 if(output?.hero){cam.position.set(...output.hero.pos);target.set(...output.hero.aim);fov=output.hero.fov}
-cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position)
+cam.fov=mode===2?Math.min(118,fov*(aspect<1?1.11:1)):Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position)
 const axis=vec(0,0,1).applyQuaternion(objects[1].quaternion)
 uniforms.jetAxis.value.copy(axis)
 uniforms.engine.value.copy(objects[1].position).addScaledVector(axis,-25)
@@ -1146,7 +1221,7 @@ const farYard=T.MathUtils.smoothstep(cam.position.z,410,790)
 uniforms.yardFade.value=farYard
 objects[4].visible=farYard<1
 // Above the shadow frustum the pad shadow is static.
-const shadowKey=center.z>450?(farYard===1?-2:-3):i
+const shadowKey=center.z>450?(farYard===1?-2:-3):(output?i:Math.floor(i/64))
 if(shadowFrame!==shadowKey){
  shadowFrame=shadowKey
  const steam=vent.visible;vent.visible=false;env.visible=false;flame.visible=false;scene.overrideMaterial=depthPass
@@ -1154,7 +1229,7 @@ if(shadowFrame!==shadowKey){
  wisps.forEach(m=>m.layers.set(0));scene.overrideMaterial=null;vent.visible=steam;env.visible=true;flame.visible=h>.05
 }
 // Sample the surrounding launch site without reflecting the ship back onto itself.
-if(probeFrame<0||Math.abs(i-probeFrame)>=(center.z>250?32*12:32*4)){
+if(probeFrame<0||Math.abs(i-probeFrame)>=(center.z>250?32*12:32*(output?4:7))){
  probeFrame=i
  const steam=vent.visible
  objects[1].visible=false;vent.visible=false;uniforms.probe.value=null
@@ -1175,13 +1250,17 @@ if(now-budgetStart>1300){
  const fps=frames*1000/(now-budgetStart)
  let cap=ceiling()
  if(budgetStart&&now-budgetStart<1700){
-  const next=Math.min(cap,Math.max(.75,quality*(fps<49?.85:fps>58?1.06:1)))
+  fastWindows=fps>58?fastWindows+1:0
+  const next=Math.min(cap,Math.max(.7,quality*(fps<45?.84:fastWindows>=4?1.07:1)))
+  if(next!==quality)fastWindows=0
   if(Math.abs(next-quality)>.025){quality=next}
  }
  frames=0;budgetStart=now
 }
 let speed=Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216
-$('#stats').textContent='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=580?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
+const reading='T+22:32:'+Math.floor(t+10)+'   ·   '+Math.round(speed)+' KM/H'+(innerWidth<=580?'\n':' · ')+Math.round(u(18)-25)+' M   ·   '+(t>14&&t<24?'1.7':'1.0')+' G'
+const stats=$('#stats')
+if(stats.textContent!==reading)stats.textContent=reading
 id=requestAnimationFrame(draw)}
 if(output)return frame=>{
  running=true;playing=false;mode=0;t=(frame+.00001)/60

@@ -1,14 +1,14 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Starship Flight 15</title>
+<!doctype html><html lang="en"><head><link rel="license" href="imagery.txt"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Starship Flight 15</title>
 <meta name="description" content="Watch Ship 42 return in 4K or ride the catch arm in a 33-second interactive reconstruction of Starship Flight 15.">
-<meta property="og:title" content="Starship Flight 15"><meta property="og:image" content="https://dylanchauhan.github.io/starship/coastal.jpg"><meta property="og:description" content="33 seconds. Four cameras. Watch in 4K or take control of the catch.">
+<meta property="og:title" content="Starship Flight 15"><meta property="og:image" content="https://dylanchauhan.github.io/starship/nose.jpg"><meta property="og:description" content="33 seconds. Four cameras. Watch in 4K or take control of the catch.">
 <style>
 @font-face{font-family:Barlow;src:url('light.woff2') format('woff2');font-weight:300;font-display:swap}
 :root{--panel:#0b121b;--ink:#f3f3fa}
 @font-face{font-family:Barlow;src:url('regular.woff2') format('woff2');font-weight:400;font-display:swap}
 *{box-sizing:border-box}body{margin:0;background:#060b10;color:white;font:16px Arial,sans-serif}main{height:100svh;min-height:500px;position:relative;overflow:hidden;isolation:isolate;background:#273747}
 main:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#020b18ac,#07152645 31%,transparent 58%,#030c1844 87%,#030c18a1)}
-.credit{position:absolute;bottom:12px;right:16px;color:#fff9;font:11px Barlow,sans-serif;text-decoration:none;letter-spacing:.035em}
-.credit:hover{color:white}
+
+
 main img{position:absolute;inset:0;width:calc(100% + 36px);height:100%;object-fit:cover;z-index:-2}
 header,.top,.bar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
 header{padding-block:18px;font:400 clamp(14px,1.1vw,17px)/1.3 Barlow,"Arial Narrow",sans-serif;letter-spacing:.115em;text-transform:uppercase;color:#e1e2eb}
@@ -26,7 +26,7 @@ button:hover,button.active{background:white;color:#081018}
 #screen{background:black;position:fixed;inset:0;z-index:3}canvas,video{width:100%;height:100%;object-fit:contain;touch-action:none}canvas{cursor:default}.top,.bar,#msg{position:absolute;z-index:5;left:0;right:0;padding:18px 3vw;background:linear-gradient(#000a,transparent)}.top{top:0}.bar{bottom:0;background:linear-gradient(transparent,#000d);justify-content:center}.bar[hidden],[hidden]{display:none!important}.top button,.bar button{background:#08121caa;color:white;padding:12px}.top button.active,.top button:hover,.bar button:hover{background:white;color:black}#msg{top:45%;text-align:center;background:none}input{accent-color:white;width:min(40vw,540px)}#stats{font:300 19.5px Barlow,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #0009;text-align:center;width:100%}#view{display:flex;gap:5px;flex-wrap:wrap}
 @media(max-width:760px){header{font-size:clamp(10px,2.85vw,14px);letter-spacing:.085em;gap:5px}nav{gap:4vw}.row{gap:10px}.row button{padding:0 15px;height:50px;font-size:13px;gap:11px}.top,.bar{gap:8px}.top button,.bar button{font-size:11px;padding:10px 7px}#stats{font-size:clamp(14px,4.2vw,16.5px);letter-spacing:.025em}.mono{font-size:11px}}
 @media(min-aspect-ratio:16/9){main img{object-position:50% 37%}}
-@media(max-aspect-ratio:3/5){main img{left:-12px}.credit{font-size:10px;right:10px}}
+@media(max-aspect-ratio:3/5){main img{left:-12px}}
 @media(max-height:500px){main{min-height:340px}.row{top:23%}.row button{height:40px}header{padding-top:10px}}
 #closeBtn,#dismiss,#pause,#mute{display:grid;place-items:center;width:44px;height:44px;padding:0;border:none;border-radius:50%;background:#060b1080;color:white}
 /* 36px visible circle inside a 44px click target. */
@@ -42,7 +42,9 @@ button:hover,button.active{background:white;color:#081018}
 #msg.loading:before{content:"";display:inline-block;background:currentColor;width:9px;height:9px;border-radius:100%;margin-right:13px;vertical-align:1px}
 #msg.loading:after{content:"";display:block;width:190px;height:2px;margin:22px auto 0;background:linear-gradient(90deg,currentColor var(--pct,0%),#ffffff30 var(--pct,0%))}
 #screen:has(.loading){background:var(--panel)}
-#screen:has(.loading) video{visibility:hidden}
+#screen:has(.loading) :is(canvas,video,#view,#readings,.bar){visibility:hidden}
+#screen:has(.loading) .top{opacity:1;pointer-events:auto;background:none}
+#screen:has(.loading) #closeBtn{pointer-events:auto}
 header,.top{padding-inline:max(8px,1.15vw,env(safe-area-inset-left)) max(8px,1.15vw,env(safe-area-inset-right))}
 .top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px}
 #readings{position:relative;grid-area:1/2}
@@ -129,7 +131,7 @@ header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-a
 </style></head>
 <body><main><header><h1>Starship Flight 15</h1><nav><a href="https://www.linkedin.com/in/dylan-chauhan/" target="_blank" rel="noopener noreferrer">Dylan Chauhan</a><a href="https://github.com/dylanchauhan/starship">GitHub</a></nav></header>
 <div class="row"><button id="start">Explore in 3D<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button><button id="watch">Watch 4K<svg viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 9h15M9 2l7 7-7 7"/></svg></button></div>
-<img src="coastal.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"><a class="credit" href="imagery.txt" target="_blank" rel="noopener">Contains modified Copernicus Sentinel data 2026 · USGS</a></main><div id="screen" hidden><div class="top"><div id="view"><button data-key="1" aria-label="Film">Film</button><button data-key="2" aria-label="Orbit">Orbit</button><button data-key="3" aria-label="Tower">Tower</button><button data-key="4" aria-label="Ride arm">Ride arm</button></div><div id="readings"><div id="stats"></div><div id="lookStatus" role="status"></div></div><button id="closeBtn" aria-keyshortcuts="Escape" data-on="false" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 5L19 19M19 5L5 19"/></svg></button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><button id="controls" aria-haspopup="dialog" aria-controls="guide">Controls</button><button id="pause" data-on="false" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3L21 12 6 21Z"/><path class="pause" d="M5.75 4h3.5v16h-3.5ZM14.75 4h3.5v16h-3.5Z"/></svg></button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute" data-on="false" aria-label="Unmute" title="Unmute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="line waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="line silent" d="M16 9L22 15M22 9L16 15"/></svg></button><button id="catchBtn">Catch</button></div>
+<img src="nose.jpg" alt="Ship 42 firing its engines as the tower arms close in the Flight 15 simulation"></main><div id="screen" hidden><div class="top"><div id="view"><button data-key="1" aria-label="Film">Film</button><button data-key="2" aria-label="Orbit">Orbit</button><button data-key="3" aria-label="Rocket">Rocket</button><button data-key="4" aria-label="Ride arm">Ride arm</button></div><div id="readings"><div id="stats"></div><div id="lookStatus" role="status"></div></div><button id="closeBtn" aria-keyshortcuts="Escape" data-on="false" aria-label="Close" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="line" d="M5 5L19 19M19 5L5 19"/></svg></button></div><video playsinline controls hidden></video><canvas hidden></canvas><div id="msg" role="status"></div><div class="bar" hidden><button id="controls" aria-haspopup="dialog" aria-controls="guide">Controls</button><button id="pause" data-on="false" aria-label="Play" title="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M6 3L21 12 6 21Z"/><path class="pause" d="M5.75 4h3.5v16h-3.5ZM14.75 4h3.5v16h-3.5Z"/></svg></button><input aria-label="Replay time" type="range" min="0" max="33" step=".01" value="0"><button id="mute" data-on="false" aria-label="Unmute" title="Unmute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L12 4V20L6 15H2Z"/><path class="line waves" d="M15 8Q19 12 15 16M18 5Q25 12 18 19"/><path class="line silent" d="M16 9L22 15M22 9L16 15"/></svg></button><button id="catchBtn">Catch</button></div>
 
 <div id="filmBar" hidden>
  <div class="transport">
@@ -148,7 +150,7 @@ header{--inset:clamp(4px,1vw,14px);padding-inline:calc(max(8px,1.15vw,env(safe-a
 <dl>
 <dt>Film</dt><dd>1</dd>
 <dt>Orbit</dt><dd>2</dd>
-<dt>Tower</dt><dd>3</dd>
+<dt>Rocket</dt><dd>3</dd>
 <dt>Ride arm</dt><dd>4</dd>
 <dt>Lock / unlock camera</dt><dd>Click</dd>
 <dt>Play / pause</dt><dd>Space</dd>
@@ -240,7 +242,7 @@ for(const speed of [.5,.75,1,1.25,1.5,2]){
 }
 $('#more').onclick=()=>{menu(rates.hidden);wake()}
 screen.addEventListener('pointerdown',e=>{if(!e.target.closest('#rates,#more'))menu(false)})
-function close(){if(document.fullscreenElement===screen)document.exitFullscreen();filmBar.hidden=true;menu(false);wake();session++;v.pause();sim?.stop();screen.hidden=true}
+function close(){transfer?.abort();if(document.fullscreenElement===screen)document.exitFullscreen();filmBar.hidden=true;menu(false);wake();session++;v.pause();sim?.stop();screen.hidden=true}
 const guide=$('#guide')
 $('#dismiss').append($('#closeBtn svg').cloneNode(true))
 $('#controls').onclick=()=>{
@@ -285,19 +287,99 @@ onkeydown=e=>{
   e.preventDefault();v.currentTime=Math.max(0,Math.min(+timeline.max,v.currentTime+(e.key==='ArrowLeft'?-5:5)))
  }
 }
+let transfer,initializing
+const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+const sceneFiles={"flight.gz": 1258936, "sky.jpg": 405800, "boca-1m.jpg": 1819537, "boca-3m.jpg": 2033907, "boca-20260823.jpg": 4870604}
+const movieFiles={"Flight15-Nose.mp4": 87642851}
+// Measure streamed bytes. File sizes also cover hosts without Content-Length.
+async function download(files,signal,progress){
+ const pending=Object.keys(files),bytes={},out={}
+ const total=Object.values(files).reduce((a,b)=>a+b,0)
+ async function worker(){
+  while(pending.length){
+   const name=pending.shift()
+   for(let attempt=0;attempt<3;attempt++){
+    signal.throwIfAborted()
+    try{
+     const res=await fetch(name,{signal,cache:attempt?'reload':'default'})
+     if(!res.ok)throw Error('HTTP '+res.status)
+     const stream=res.body.getReader(),chunks=[]
+     let n=0
+     for(;;){
+      const {done,value}=await stream.read()
+      if(done)break
+      chunks.push(value);n+=value.byteLength
+      bytes[name]=Math.max(bytes[name]||0,Math.min(n,files[name]))
+      progress(Object.values(bytes).reduce((a,b)=>a+b,0)/total)
+     }
+     if(!n||(!name.endsWith('.gz')&&n!==files[name]))throw Error('Incomplete '+name)
+     out[name]=new Blob(chunks,{type:name.endsWith('.jpg')?'image/jpeg':'application/octet-stream'})
+     break
+    }catch(e){if(signal.aborted||attempt===2)throw e}
+   }
+  }
+ }
+ await Promise.all([worker(),worker(),worker()])
+ return out
+}
 async function open(mode){
- let id=++session
+ const id=++session
+ transfer?.abort()
+ transfer=new AbortController()
+ const {signal}=transfer
  clearTimeout(timer)
  revealTap=false
  screen.classList.toggle('pristine',!mode)
  screen.classList.toggle('idle',!mode)
- screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=4lens1')).init();if(id!==session)return;sim.start();msg.textContent='';return}
-if(!url){
- url='Flight15-Coastal.mp4'
- v.src=url
+ screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode
+ msg.classList.add('loading')
+ let previous=-1
+ function show(n){
+  n=Math.floor(n)
+  if(id!==session||previous>=n)return
+  previous=n
+  msg.textContent='Loading '+n+'%'
+  msg.style.setProperty('--pct',n+'%')
+ }
+ show(0)
+ try{
+  await paint()
+  if(mode&&!sim){
+   if(!initializing){
+    const [module,files]=await Promise.all([import('./replay.js?v=4nose1'),download(sceneFiles,signal,x=>show(93*x))])
+    signal.throwIfAborted()
+    show(94)
+    await paint()
+    signal.throwIfAborted()
+    const urls=Object.fromEntries(Object.entries(files).map(([k,b])=>[k,URL.createObjectURL(b)]))
+    initializing=module.init(null,urls).finally(()=>{
+     Object.values(urls).forEach(u=>URL.revokeObjectURL(u))
+     initializing=null
+    })
+   }
+   sim=await initializing
+  }else if(!mode&&!url){
+   const parts=await download(movieFiles,signal,x=>show(99*x))
+   signal.throwIfAborted()
+   url=URL.createObjectURL(new Blob(Object.keys(movieFiles).map(k=>parts[k]),{type:'video/mp4'}))
+   v.src=url
+  }
+  signal.throwIfAborted()
+  if(mode)sim.start()
+  else v.currentTime=0
+  show(100)
+  await paint()
+  signal.throwIfAborted()
+  msg.classList.remove('loading');msg.textContent=''
+  if(!mode){
+   filmBar.hidden=false;refresh();tick()
+   v.play().catch(()=>{if(id===session){wake();refresh()}})
+  }
+ }catch(e){
+  if(session!==id)return
+  transfer.abort();msg.classList.remove('loading');console.error(e)
+  msg.textContent=mode?'Could not load 3D. Check WebGL 2 and your connection.':'Could not load the film. Close and try again.'
+ }
 }
-if(id!==session)return;msg.classList.remove('loading');msg.textContent='';v.currentTime=0;filmBar.hidden=false;refresh();tick();v.play().catch(()=>{if(id===session){wake();refresh()}})
-}catch(e){if(session!==id)return;session++;msg.classList.remove("loading");console.error(e);msg.textContent=mode?'3D requires WebGL 2. Try the 4K film or another browser.':'Could not load the film. Close and try again.'}}
 $('#start').onclick=()=>open(true);$('#watch').onclick=()=>open(false)
 </script></body></html>
