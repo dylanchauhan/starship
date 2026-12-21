@@ -134,15 +134,11 @@ function mound(x,y,z,w,l,h,kind){
  }
 }
 for(let j=0;j<540;j++){
- const y=j*8-2120,x=536-110*Math.sin(y*.00054)+Math.sin(y*.015)*7+rand()*18
- const X=.97*x-.243*y,Y=.243*x+.97*y
+ const y=j*8-2120,x=374-.092*y+Math.sin(y*.015)*5+rand()*15
+ const X=x,Y=y
  const rise=1.7+rand()*3.1
  mound(X,Y,-.5,15+rand()*12,19+rand()*34,rise,7)
  for(let k=0;k<4;k++)mound(X-rand()*24,Y+rand()*12,.45,2+rand()*4,3+rand()*6,.65+rand()*1.35,8)
-}
-for(let j=0;j<320;j++){
- const x=-490+rand()*648,y=-378-.115*x-38*Math.sin(x*.0017)-29-rand()*3
- mound(x,y,0,1.1+rand()*2.6,1+rand()*2,1+rand(),8)
 }
 // Vehicle bays and service trailers along the east apron.
 for(let j=0;j<18;j++){
@@ -172,44 +168,35 @@ for(let j=0;j<16;j++){
 
 // Service road to the fabrication yards. Place all elevated road furniture
 // with the same centreline used by the ground shader.
-function causeway(x){return -378-.115*x-38*Math.sin(x*.0017)}
-for(let j=0;j<92;j++){
- const x=-550-j*30,y=causeway(x)
- for(const side of [-1,1])box(0,x,y+side*7,.5,.24,.24,1,.99)
- if(j%7===1){
-  box(0,x,y+3,1.12,7,2.4,2.24,1.5,0,-.115)
-  box(0,x+4.7,y+2.4,.86,2.3,2.3,1.72,.66)
- }
-}
 // Distant integration bays, low assembly halls and adjoining tank farm.
 for(let i=0;i<3;i++){
- const x=-3060+104*i,y=causeway(x)+152,h=[82,96,73][i]
+ const x=-3060+104*i,y=-1040,h=[82,96,73][i]
  box(0,x,y,h/2,74,81,h,1.24)
  box(0,x,y,h+2,79,88,4,1.61)
  box(0,x+37.1,y,h*.41,1,47,h*.82,.38)
  for(let k=-3;k<=3;k++)box(0,x+k*11,y-41,h*.5,.93,2,h,1.6)
 }
 for(let j=0;j<12;j++){
- const x=-2730+92*(j%4),y=63+Math.floor(j/4)*84
+ const x=-2730+92*(j%4),y=-955+Math.floor(j/4)*84
  box(0,x,y,7,75,53,14,1.32)
  box(0,x,y,14.3,77,54,.7,1.58)
  for(let k=-2;k<=2;k++)box(0,x+k*12,y,15,4,41,.9,1.02)
 }
 for(let j=0;j<10;j++){
  const x=-3140+14*j
- pipe(0,vec(x,38,0),vec(x,38,22),4.4,1.84)
+ pipe(0,vec(x,-1102,0),vec(x,-1102,22),4.4,1.84)
 }
 // Coastal settlement across the bay. Align the distant skyline with the spit.
 for(let j=0;j<93;j++){
- const u=j*12-645,y=7940+u*1.75+rand()*156,x=460-110*Math.sin(y*.00054)-rand()*95
- const X=.97*x-.243*y,Y=.243*x+.97*y
+ const u=j*12-645,y=7940+u*1.75+rand()*156,x=375-.1*y-rand()*280
+ const X=x,Y=y
  const h=6+rand()*8+(j%7===0?28+rand()*56:0)
  box(0,X,Y,h*.5,20,25,h,.74+rand()*.94,0,.245)
  if(h>20)box(0,X,Y,h+2,12,8,4,1.34)
 }
 // Lattice booms and cable stays over the distant fabrication bays.
 for(const x of [-3135,-2820]){
- const y=causeway(x)+108
+ const y=-1084
  for(const a of [-2,2])for(const b of [-2,2])box(0,x+a,y+b,61,.53,.53,122,.83)
  for(let j=0;j<20;j++)for(const a of [-2,2]){
   pipe(0,vec(x-2,y+a,6*j),vec(x+2,y+a,6*j+6),.24,.82)
@@ -337,7 +324,9 @@ for(let j=0;j<hull.p.length;j+=3){
  hull.p[j]*=1-.24*f
  hull.p[j+1]*=1-.24*f+flap*(.24*f+.092)
 }
-const sky=await new T.TextureLoader().loadAsync('sky.jpg')
+const loader=new T.TextureLoader()
+const [sky,satellite,coastPhoto,localPhoto]=await Promise.all(['sky.jpg','boca-20260823.jpg','boca-3m.jpg','boca-1m.jpg'].map(name=>loader.loadAsync(name)))
+for(const photo of [satellite,coastPhoto,localPhoto])photo.anisotropy=4
 sky.wrapS=T.RepeatWrapping
 // Fit diffuse sky irradiance on the six axial directions. Weight texels by
 // solid angle and incident cosine, accumulating in linear light.
@@ -393,7 +382,7 @@ const depthPass=new T.MeshDepthMaterial({side:T.DoubleSide})
 const reflection=new T.WebGLCubeRenderTarget(output?256:innerWidth<720?128:256,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
 const capture=new T.CubeCamera(.3,26000,reflection)
 let probeFrame=-1
-const uniforms={yardMap:{value:null},yardFade:{value:0},skyBasis:{value:daylight.axes},bright:{value:daylight.sun},inkMap:{value:markings},probe:{value:null},padAO:{value:contact},dome:{value:sky},noiseTex:{value:noise},clock:{value:0},flare:{value:0},fire:{value:0},jetAxis:{value:vec()},engine:{value:vec()},shadowTex:{value:shadow.depthTexture},sunMatrix:{value:new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)}}
+const uniforms={satellite:{value:satellite},coastPhoto:{value:coastPhoto},localPhoto:{value:localPhoto},yardMap:{value:null},yardFade:{value:0},skyBasis:{value:daylight.axes},bright:{value:daylight.sun},inkMap:{value:markings},probe:{value:null},padAO:{value:contact},dome:{value:sky},noiseTex:{value:noise},clock:{value:0},flare:{value:0},fire:{value:0},jetAxis:{value:vec()},engine:{value:vec()},shadowTex:{value:shadow.depthTexture},sunMatrix:{value:new T.Matrix4().multiplyMatrices(lightCam.projectionMatrix,lightCam.matrixWorldInverse)}}
 const common=`
 uniform samplerCube probe;
 uniform sampler2D yardMap;
@@ -651,6 +640,11 @@ const yardMaterial=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
 yardMesh.material=yardMaterial
 const env=new T.Mesh(new T.SphereGeometry(14500,48,32),new T.ShaderMaterial({uniforms,side:T.BackSide,vertexShader:`
 varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.);}`,fragmentShader:common+`
+uniform sampler2D satellite,coastPhoto,localPhoto;
+float coverage(vec2 uv){
+ vec2 a=abs(uv-.5);
+ return 1.-smoothstep(.36,.49,max(a.x,a.y));
+}
 varying vec3 dir;
 void main(){
  vec3 d=normalize(dir),c;
@@ -662,94 +656,28 @@ void main(){
  }else{
   float depth=max(0.,cameraPosition.z)/max(-d.z,.0001);
   vec2 p=cameraPosition.xy+depth*d.xy;
-  // Coast, wind-aligned salt pans, shallow braided cuts and barrier beach.
-  vec2 land=mat2(.97,-.243,.243,.97)*p;
-  float macro=fb(land*.0011),grain=fb(p*.13),fine=noise2d(p*.95);
-  float coast=land.x-610.+110.*sin(land.y*.00054)+44.*(macro-.48)+3.*grain;
-  float ripple=fb(p*vec2(.09,.48)+vec2(.035,-.34)*clock);
-  float glint=pow(max(0.,1.+d.z),3.);
+  // UTM 14N. Subtract (684660,2876635) on the CPU side to preserve precision.
+  vec2 farUV=.5+(p+vec2(190.,-35.))/30720.;
+  vec2 midUV=.5+(p+vec2(188.,-37.))/6144.;
+  vec2 nearUV=.5+(p+vec2(-140.,85.))/2048.;
+  vec3 wide=texture2D(satellite,farUV).rgb;
+  vec3 aerial=mix(texture2D(coastPhoto,midUV).rgb,texture2D(localPhoto,nearUV).rgb,coverage(nearUV));
+  float macro=fb(p*.0011),grain=fb(p*.13),fine=noise2d(p*.95);
   float pixel=max(.001,length(fwidth(p)));
   float detail=1.-smoothstep(.23,2.6,pixel);
-  vec3 water=mix(vec3(.24,.305,.315),haze,.16+.5*glint)+.105*(ripple-.5)+.04*(macro-.5);
-  vec3 reflected=skyColor(normalize(vec3(d.xy,-d.z)),3.5);
-  water=mix(water,reflected,.15+.32*glint);
-  water+=vec3(.12,.116,.095)*pow(max(0.,dot(vec3(d.xy,-d.z),bright)),14.)*(.42+ripple);
-  if(coast>0.){
-   // Broad offshore sand bars and broken, wind-sheared lines of foam.
-   float shelf=sin(.036*coast+macro*6.+.6*sin(.011*land.y));
-   float swell=fb(land*vec2(.032,.0022)+vec2(.15*clock,0.));
-   water+=vec3(-.018,.021,.013)*(shelf*.5+.5)*exp(-coast*.002);
-   water+=vec3(.071,.079,.083)*(swell-.49)+.094*smoothstep(.68,.83,ripple)*swell;
-   float shoal=fb(land*vec2(.026,.009));
-   water+=vec3(-.031,.021,.012)*shoal+.07*(shoal-.5);
-   float waves=sin(.32*coast+4.*grain+1.2*clock+macro*15.);
-   float breaker=sin(.157*coast+shoal*7.+clock*.95+land.y*.019);
-   water+=vec3(.32,.34,.33)*smoothstep(.62,.99,breaker)*exp(-coast*.008)*smoothstep(.26,.64,grain);
-   c=water+vec3(-.021,.011,.032)+((.20+.42*shoal)*smoothstep(.44,.98,waves)+.16)*exp(-coast*.017)*(.4+grain);
-  }else{
-   float bend=land.y+46.*sin(.004*land.x+.003*land.y)+21.*sin(.009*land.y+.001*land.x)+.16*land.x+86.*sin(land.x*.0015)+58.*(macro-.5);
-   float backwater=smoothstep(600.,2300.,abs(land.y));
-   float delta=fb(land*.00185+vec2(39.,71.));
-   vec2 tidal=vec2(land.x,bend+backwater*192.*(delta-.48));
-   float cuts=fb(tidal*vec2(.0029,.014)+grain*.11);
-   cuts=mix(cuts,delta*.61+macro*.39,backwater*.76);
-   cuts-=.16*backwater*smoothstep(.26,.64,macro);
-   cuts+=.13*(fb(land*.006)-.5);
-   float inlet=abs(bend-551.+254.*sin(land.x*.0012)+100.*macro)-64.;
-   float level=min(min((cuts-.355+.24*(macro-.5))*235.,inlet),1650.+land.x+1600.*(macro-.46));
-   level+=12.*(grain-.5)+2.*(fine-.5);
-   level=max(level,coast+134.+178.*(macro-.46)+46.*(cuts-.45)+8.*grain);
-   // Secondary tidal creeks, broken mud banks and low salt crust.
-   float channel=abs(sin(bend*.041+land.x*.006+macro*11.+grain*.28));
-   level-=smoothstep(-2100.,-950.,land.x)*(1.-smoothstep(-300.,80.,coast))*
-          (1.-smoothstep(.01,.19,channel))*min(58.,17.+47.*macro);
-   // Marsh fingers and offshore sandbars continue past the original lagoon.
-   float ridge=fb(land*vec2(.00087,.0041)+vec2(24.,13.));
-   float flats=185.*(ridge-.49)+73.*(macro-.52)-.024*abs(land.x+3820.);
-   level=max(level,flats*smoothstep(1700.,2450.,-land.x)-95.*(1.-smoothstep(1700.,2450.,-land.x)));
-   float reed=fb(tidal*vec2(.0017,.019)+vec2(8.,36.)+delta*.9);
-   float braid=abs(bend+land.x*.054+91.*sin(land.x*.0022)+84.*delta-136.*sin(land.x*.00082));
-   float tributary=braid-(7.+18.*reed+5.*sin(land.x*.017));
-   level=min(level,tributary+5.*(grain-.5)+max(0.,coast+201.));
-   float bank=1.4+min(16.,pixel*.45);
-   float wet=smoothstep(-bank,bank,level);
-   vec3 mud=mix(vec3(.36,.32,.275),vec3(.61,.56,.5),grain);
-   vec3 scrub=mix(vec3(.122,.146,.119),vec3(.31,.32,.217),macro*.5+grain*.5);
-   c=mix(mud,scrub,smoothstep(4.,25.,level+12.*(grain-.5)));
-   float brush=fb(p*.41+macro*9.);
-   c*=.63+.31*grain+.17*fine+.32*brush;
-   c+=vec3(.16,.15,.13)*(1.-smoothstep(.1,2.4,abs(level-7.-grain*4.)))*brush;
-   c*=1.-.3*smoothstep(.56,.71,brush)*smoothstep(8.,23.,level);
-   float silt=exp(-abs(level)*.088);
-   c*=.89+.19*reed+.14*(delta-.45);
-   c+=vec3(.125,.114,.085)*silt*(.4+.6*brush);
-   vec3 lagoon=mix(water+vec3(.012,-.018,-.02),vec3(.322,.323,.269),silt*.63);
-   c=mix(lagoon,c,wet);
-   c*=1.-.28*exp(-abs(level-1.)*.45);
-   c=mix(c,mud+.12,smoothstep(-39.,-14.,coast));
-   // Broken tire tracks in the sand behind the foredune.
-   float trackD=abs(coast+49.+4.*sin(land.y*.023)+macro*14.);
-   c*=1.-.21*(1.-smoothstep(.22,.8+pixel*.38,abs(trackD-.96)))*smoothstep(.28,.6,macro)*detail;
-   float cause=p.y+378.+.115*p.x+38.*sin(p.x*.0017);
-   float yardEdge=max(abs(p.x+2775.)-432.,abs(cause-140.)-125.);
-   if(yardEdge<26.){
-    vec3 fill=mix(mud,vec3(.41,.405,.385),.57+.25*grain);
-    if(abs(fract((p.x+17.)/92.)-.5)<.064||abs(cause-40.)<6.)fill*=.72;
-    c=mix(fill,c,smoothstep(-4.,26.,yardEdge+14.*(grain-.5)));
-   }
-   float road=abs(p.y+378.+.115*p.x+38.*sin(p.x*.0017));
-   if(p.x< -560.&&p.x> -2220.&&road<124.){
-    float strip=abs(cause+81.+17.*sin(p.x*.0032)+macro*14.);
-    float bankEdge=smoothstep(18.,22.,strip);
-    c=mix(c,mix(water*.84,mud*.94,bankEdge),1.-smoothstep(24.,32.,strip+grain*5.));
-   }
-   if(p.x<130.&&road<42.){
-    vec3 gravel=mud*(.75+grain*.38);
-    vec3 verge=mix(gravel,water*.82,smoothstep(13.,17.,road)*(1.-smoothstep(21.,26.,road)));
-    c=mix(mix(vec3(.245,.248,.24),verge,smoothstep(5.6,6.4,road)),c,smoothstep(26.,40.,road+4.*grain));
-    c+=.33*detail*(1.-smoothstep(.12,.42+pixel*.3,abs(road-5.)));
-   }
-  }
+  wide=mix(wide,vec3(dot(wide,vec3(.28,.6,.12))),.35)*.8+.047;
+  c=mix(wide,aerial*.88,coverage(midUV));
+  float offshore=p.x+.092*p.y-432.;
+  float ocean=smoothstep(-14.,55.,offshore);
+  float glint=pow(max(0.,1.+d.z),3.);
+  float ripple=fb(p*vec2(.09,.48)+vec2(.035,-.34)*clock);
+  vec3 reflected=skyColor(vec3(d.xy,-d.z),3.5);
+  vec3 gulf=mix(vec3(.226,.33,.355),reflected,.22+.37*glint);
+  gulf+=.115*(ripple-.5)+.055*(macro-.5);
+  gulf+=.12*(1.-smoothstep(0.,110.,abs(offshore)))*grain;
+  c=mix(c,gulf,ocean*.88);
+  c*=1.+.085*(grain-.5)*detail;
+  c=mix(haze,c,coverage(farUV));
   float boundary=max(abs(p.x+160.)-360.,abs(p.y)-330.);
   vec3 marsh=c;
   if(boundary<14.){
@@ -758,6 +686,7 @@ void main(){
    float joint=max(slab.x,slab.y);
    float wear=fb(p*.033);
    c=vec3(.49,.476,.454)*(.59+.51*wear+.22*grain+.13*fine-.13*detail*smoothstep(.477,.5,joint));
+   c=mix(c,marsh,.21);
    float road=min(min(abs(p.y+68.),abs(p.x+76.)),min(abs(p.y-132.),abs(p.x-74.-12.*sin(p.y*.015))));
    float aa=clamp(pixel*.39,.04,2.7);
    c*=mix(.49+.14*grain,1.,smoothstep(6.6-aa,6.6+aa,road));
@@ -794,7 +723,7 @@ void main(){
    float dust=smoothstep(18.,22.,clock)*(1.-smoothstep(24.,33.,clock));
    c=mix(c,vec3(.65,.61,.56),dust*.68*smoothstep(.27,.73,fb(p*.022-normalize(p)*(clock-16.)*.42))*(1.-smoothstep(40.,200.,length(p))));
   }
-  c=mix(c,marsh,smoothstep(-7.,12.,boundary+11.*(grain-.5)));
+  c=mix(c,marsh,smoothstep(-55.,8.,boundary+11.*(grain-.5)));
   float light=cloudLight(p);
   float shafts=fb(p*vec2(.00031,.00072)+vec2(1.8+.006*clock,5.));
   c*=(.91+.18*macro)*light*mix(vec3(.89,.92,.96),vec3(1.12,1.08,1.02),smoothstep(.27,.68,shafts));
@@ -1095,6 +1024,7 @@ if(!mode){
  const tremor=(impact>0?Math.exp(-impact*3.7)*.0028:0)+.00021*power+.0006*pulse(23.83,.18)
  target.addScaledVector(vec(gust(t*22,6),gust(t*17,12),gust(t*21,32)),tremor*target.distanceTo(cam.position))
 }
+if(output?.hero){cam.position.set(...output.hero.pos);target.set(...output.hero.aim);fov=output.hero.fov}
 cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position)
 const axis=vec(0,0,1).applyQuaternion(objects[1].quaternion)
 uniforms.jetAxis.value.copy(axis)

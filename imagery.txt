@@ -1,0 +1,11 @@
+STARSHIP FLIGHT 15  /  BOCA CHICA
+
+Contains modified Copernicus Sentinel data 2026
+Sentinel-2 L2A true color, 23 August 2026, via Earth Search
+https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_14RPP_20260823_0_L2A
+
+Local aerial mosaic courtesy of USGS The National Map, NAIP Plus
+https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer
+
+All layers are projected into UTM zone 14N, blended and relit.
+The launch complex and flight are simulated. Imagery dates vary.
