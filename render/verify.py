@@ -1,7 +1,7 @@
 """Decode every movie frame and check for empty, static or missing images."""
 from pathlib import Path
 import subprocess,sys
-movie=Path(__file__).resolve().parents[1]/'player/Flight15-IV.mp4'
+movie=Path(__file__).resolve().parents[1]/'player/Flight15-Coast.mp4'
 ff=sys.argv[1] if len(sys.argv)>1 else 'ffmpeg'
 meta=subprocess.run([ff,'-hide_banner','-i',str(movie)],stderr=subprocess.PIPE,text=True).stderr
 for line in meta.splitlines():

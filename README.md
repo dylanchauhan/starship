@@ -35,10 +35,10 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory player
 
 The 33-second film uses the same scene and Film camera at 3840 × 2160, 60 fps. Flight data is simulated.
 
-To render on Apple silicon with FFmpeg installed, stop the web server and run the commands below. Open [the renderer](http://127.0.0.1:49143/produce) and keep the tab open until it says **Complete**.
+To render on Apple silicon with FFmpeg installed, stop the web server and run the commands below. Open [the renderer](http://127.0.0.1:49165/produce) and keep the tab open until it says **Complete**.
 
 ```sh
-mv -n player/Flight15-IV.mp4 player/original.mp4
+mv -n player/Flight15-Coast.mp4 player/original.mp4
 python3 render/encode.py
 ```
 
