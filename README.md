@@ -5,7 +5,7 @@
 
 | Key | Action |
 | --- | --- |
-| 1 · 2 · 3 · 4 | Film · Orbit · Tower · Ride Arm |
+| 1 · 2 · 3 · 4 | Film · Orbit · Rocket · Ride Arm |
 | Click | Lock or unlock the camera |
 | Space | Play or pause |
 | M | Mute or unmute |
@@ -26,7 +26,7 @@ From a fresh clone on Apple silicon with Python 3 and FFmpeg installed, run
 ```sh
 mkdir player
 git archive origin/gh-pages | tar -x -C player
-mv player/Flight15-Coastal.mp4 player/original.mp4
+mv player/Flight15-Nose.mp4 player/original.mp4
 python3 render/encode.py
 ```
 

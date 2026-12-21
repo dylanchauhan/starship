@@ -22,7 +22,7 @@ class Server(SimpleHTTPRequestHandler):
   if data[:2]!=b'\xff\xd8':return self.send_error(400)
   if frame==0:
    start=time.time()
-   job=subprocess.Popen([ff,'-nostdin','-loglevel','error','-n','-f','image2pipe','-framerate','60','-vcodec','mjpeg','-i','pipe:0','-i','sound.m4a','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=nv12','-c:v','h264_videotoolbox','-b:v','22900k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','copy','-movflags','+faststart','Flight15-Coastal.mp4'],stdin=subprocess.PIPE)
+   job=subprocess.Popen([ff,'-nostdin','-loglevel','error','-n','-f','image2pipe','-framerate','60','-vcodec','mjpeg','-i','pipe:0','-i','sound.m4a','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=nv12','-c:v','h264_videotoolbox','-b:v','21000k','-g','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:a','copy','-metadata','comment=Contains modified Copernicus Sentinel data 2026. USGS The National Map.','-movflags','+faststart','Flight15-Nose.mp4'],stdin=subprocess.PIPE)
   job.stdin.write(data)
   frame+=1
   if frame%60==0 or frame==1:
