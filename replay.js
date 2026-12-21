@@ -199,6 +199,27 @@ for(let j=0;j<10;j++){
  const x=-3140+14*j
  pipe(0,vec(x,38,0),vec(x,38,22),4.4,1.84)
 }
+// Coastal settlement across the bay. Align the distant skyline with the spit.
+for(let j=0;j<93;j++){
+ const u=j*12-645,y=7940+u*1.75+rand()*156,x=460-110*Math.sin(y*.00054)-rand()*95
+ const X=.97*x-.243*y,Y=.243*x+.97*y
+ const h=6+rand()*8+(j%7===0?28+rand()*56:0)
+ box(0,X,Y,h*.5,20,25,h,.74+rand()*.94,0,.245)
+ if(h>20)box(0,X,Y,h+2,12,8,4,1.34)
+}
+// Lattice booms and cable stays over the distant fabrication bays.
+for(const x of [-3135,-2820]){
+ const y=causeway(x)+108
+ for(const a of [-2,2])for(const b of [-2,2])box(0,x+a,y+b,61,.53,.53,122,.83)
+ for(let j=0;j<20;j++)for(const a of [-2,2]){
+  pipe(0,vec(x-2,y+a,6*j),vec(x+2,y+a,6*j+6),.24,.82)
+  pipe(0,vec(x+a,y+2,6*j),vec(x+a,y-2,6*j+6),.24,.82)
+ }
+ box(0,x+25,y,116,113,3,2,.78)
+ box(0,x-25,y,115,8,5,5,.52)
+ for(const d of [-29,78])pipe(0,vec(x,y,130),vec(x+d,y,117),.22,.88)
+ box(0,x,y,124,1.8,1.8,12,.84)
+}
 // Arm rail drive packs, guide wheels and hydraulic lines.
 for(let id=2;id<=3;id++){
  const side=id===2?1:-1
@@ -555,6 +576,13 @@ void main(){
  }
  float shade=visibility(w+N*.08);
  float cloud=cloudLight(w.xy-w.z*bright.xy);
+ if(m==0.&&w.z>5.){
+  float edgeLight=pow(max(0.,dot(reflect(-V,N),bright)),16.);
+  c+=vec3(1.,.96,.9)*.075*edgeLight;
+  c*=.89+.11*smoothstep(-.52,.3,N.z);
+ }
+ if(m==1.||m==3.)c*=.96+.08*cloud;
+
  c*=mix(vec3(.94,.97,1.),vec3(1.06,1.04,1.),smoothstep(.79,1.13,cloud));
  c*=mix(vec3(.87,.925,1.),vec3(1.),shade)*shade;
  // Distributed light from the first hot metres of the expanding exhaust.
@@ -629,7 +657,8 @@ void main(){
  if(d.z>0.){
   vec2 uv=d.xy*max(1.05,2.85-cameraPosition.z*.00166)/(d.z+.11)+vec2(clock*.019,4.)+cameraPosition.xy*.0013;
   float airy=fb(uv);
-  c=skyColor(d,0.)+smoothstep(0.,.24,d.z)*(.29*(airy-.49)+.11*(fb(uv*2.4+airy*2.)-.5));
+  float opening=pow(max(0.,dot(d,bright)),14.);
+  c=skyColor(d,0.)+vec3(.119,.105,.083)*opening*(1.35-airy)+smoothstep(0.,.24,d.z)*(.29*(airy-.49)+.11*(fb(uv*2.4+airy*2.)-.5));
  }else{
   float depth=max(0.,cameraPosition.z)/max(-d.z,.0001);
   vec2 p=cameraPosition.xy+depth*d.xy;
@@ -646,12 +675,17 @@ void main(){
   water=mix(water,reflected,.15+.32*glint);
   water+=vec3(.12,.116,.095)*pow(max(0.,dot(vec3(d.xy,-d.z),bright)),14.)*(.42+ripple);
   if(coast>0.){
+   // Broad offshore sand bars and broken, wind-sheared lines of foam.
+   float shelf=sin(.036*coast+macro*6.+.6*sin(.011*land.y));
+   float swell=fb(land*vec2(.032,.0022)+vec2(.15*clock,0.));
+   water+=vec3(-.018,.021,.013)*(shelf*.5+.5)*exp(-coast*.002);
+   water+=vec3(.071,.079,.083)*(swell-.49)+.094*smoothstep(.68,.83,ripple)*swell;
    float shoal=fb(land*vec2(.026,.009));
-   water+=vec3(-.058,.038,.017)*shoal+.07*(shoal-.5);
+   water+=vec3(-.031,.021,.012)*shoal+.07*(shoal-.5);
    float waves=sin(.32*coast+4.*grain+1.2*clock+macro*15.);
    float breaker=sin(.157*coast+shoal*7.+clock*.95+land.y*.019);
    water+=vec3(.32,.34,.33)*smoothstep(.62,.99,breaker)*exp(-coast*.008)*smoothstep(.26,.64,grain);
-   c=water+vec3(-.03,.021,.047)+((.20+.42*shoal)*smoothstep(.44,.98,waves)+.16)*exp(-coast*.017)*(.4+grain);
+   c=water+vec3(-.021,.011,.032)+((.20+.42*shoal)*smoothstep(.44,.98,waves)+.16)*exp(-coast*.017)*(.4+grain);
   }else{
    float bend=land.y+46.*sin(.004*land.x+.003*land.y)+21.*sin(.009*land.y+.001*land.x)+.16*land.x+86.*sin(land.x*.0015)+58.*(macro-.5);
    float backwater=smoothstep(600.,2300.,abs(land.y));
@@ -673,6 +707,10 @@ void main(){
    float ridge=fb(land*vec2(.00087,.0041)+vec2(24.,13.));
    float flats=185.*(ridge-.49)+73.*(macro-.52)-.024*abs(land.x+3820.);
    level=max(level,flats*smoothstep(1700.,2450.,-land.x)-95.*(1.-smoothstep(1700.,2450.,-land.x)));
+   float reed=fb(tidal*vec2(.0017,.019)+vec2(8.,36.)+delta*.9);
+   float braid=abs(bend+land.x*.054+91.*sin(land.x*.0022)+84.*delta-136.*sin(land.x*.00082));
+   float tributary=braid-(7.+18.*reed+5.*sin(land.x*.017));
+   level=min(level,tributary+5.*(grain-.5)+max(0.,coast+201.));
    float bank=1.4+min(16.,pixel*.45);
    float wet=smoothstep(-bank,bank,level);
    vec3 mud=mix(vec3(.36,.32,.275),vec3(.61,.56,.5),grain);
@@ -682,9 +720,16 @@ void main(){
    c*=.63+.31*grain+.17*fine+.32*brush;
    c+=vec3(.16,.15,.13)*(1.-smoothstep(.1,2.4,abs(level-7.-grain*4.)))*brush;
    c*=1.-.3*smoothstep(.56,.71,brush)*smoothstep(8.,23.,level);
-   c=mix(water+vec3(.012,-.018,-.02),c,wet);
+   float silt=exp(-abs(level)*.088);
+   c*=.89+.19*reed+.14*(delta-.45);
+   c+=vec3(.125,.114,.085)*silt*(.4+.6*brush);
+   vec3 lagoon=mix(water+vec3(.012,-.018,-.02),vec3(.322,.323,.269),silt*.63);
+   c=mix(lagoon,c,wet);
    c*=1.-.28*exp(-abs(level-1.)*.45);
    c=mix(c,mud+.12,smoothstep(-39.,-14.,coast));
+   // Broken tire tracks in the sand behind the foredune.
+   float trackD=abs(coast+49.+4.*sin(land.y*.023)+macro*14.);
+   c*=1.-.21*(1.-smoothstep(.22,.8+pixel*.38,abs(trackD-.96)))*smoothstep(.28,.6,macro)*detail;
    float cause=p.y+378.+.115*p.x+38.*sin(p.x*.0017);
    float yardEdge=max(abs(p.x+2775.)-432.,abs(cause-140.)-125.);
    if(yardEdge<26.){
@@ -693,6 +738,11 @@ void main(){
     c=mix(fill,c,smoothstep(-4.,26.,yardEdge+14.*(grain-.5)));
    }
    float road=abs(p.y+378.+.115*p.x+38.*sin(p.x*.0017));
+   if(p.x< -560.&&p.x> -2220.&&road<124.){
+    float strip=abs(cause+81.+17.*sin(p.x*.0032)+macro*14.);
+    float bankEdge=smoothstep(18.,22.,strip);
+    c=mix(c,mix(water*.84,mud*.94,bankEdge),1.-smoothstep(24.,32.,strip+grain*5.));
+   }
    if(p.x<130.&&road<42.){
     vec3 gravel=mud*(.75+grain*.38);
     vec3 verge=mix(gravel,water*.82,smoothstep(13.,17.,road)*(1.-smoothstep(21.,26.,road)));
@@ -745,9 +795,12 @@ void main(){
    c=mix(c,vec3(.65,.61,.56),dust*.68*smoothstep(.27,.73,fb(p*.022-normalize(p)*(clock-16.)*.42))*(1.-smoothstep(40.,200.,length(p))));
   }
   c=mix(c,marsh,smoothstep(-7.,12.,boundary+11.*(grain-.5)));
-  c*=(.925+.15*macro)*cloudLight(p);
+  float light=cloudLight(p);
+  float shafts=fb(p*vec2(.00031,.00072)+vec2(1.8+.006*clock,5.));
+  c*=(.91+.18*macro)*light*mix(vec3(.89,.92,.96),vec3(1.12,1.08,1.02),smoothstep(.27,.68,shafts));
+  c+=vec3(.075,.068,.056)*pow(max(0.,dot(d,bright)),5.)*smoothstep(450.,4200.,depth);
   c*=vec3(.989,1.,1.013);
-  c=mix(c,haze,1.-exp(-.000185*depth));
+  c=mix(c,haze,1.-exp(-.000153*depth));
 
  }
  gl_FragColor=vec4(c,1.);
@@ -784,34 +837,39 @@ const flame=new T.Mesh(new T.BoxGeometry(20,20,1),new T.ShaderMaterial({
   for(int i=0;i<20;i++){
    vec3 r=local+ray*(offset+(float(i)+.5)*stride);
    float z=r.z/extent;
-   float lag=clock-r.z*.012;
-   vec2 uv=vec2(r.x*.56+r.y*.39,r.z*.39-clock*18.);
+   float lag=clock-r.z*.008;
+   // Advect ignition overpressure and alternating bright/dark shock cells.
+   float burst=exp(-pow(abs(lag-6.17)*12.,2.))+.72*exp(-pow(abs(lag-17.73)*13.,2.));
+   float train=sin(lag*42.+sin(lag*16.)*.82);
+   vec2 uv=vec2(r.x*.56+r.y*.39,r.z*.39-clock*25.);
    float n=noise2d(uv)+.5*noise2d(uv*2.3-r.y*.43)+.25*noise2d(uv*4.2);
    float packet=noise2d(vec2(lag*13.,4.8));
    vec2 sway=vec2(sin(lag*12.5),cos(lag*17.1))*.92+vec2(n-.87,noise2d(uv*.64+7.)-.5)*3.6;
-   vec2 xy=r.xy+sway*z;
+   vec2 xy=r.xy+sway*z*(1.11+.23*flare);
    float radial=length(xy);
    float bell=min(length(xy-vec2(1.14,0.)),length(vec2(xy.x+.57,abs(xy.y)-.987)));
    float radius=mix(bell,radial,smoothstep(0.,.18,z));
    float width=mix(.54,1.36,smoothstep(0.,.17,z))+z*z*2.15;
    float cells=.5+.5*cos(r.z*(1.74-.5*z)-clock*7.5+2.15*packet+n);
-   width*=.83+.095*cells+.25*packet+.26*z*n;
+   width*=.84+.087*cells+.25*packet+.27*z*n+.43*burst+.048*train;
    float d=radius/width;
    float fade=1.-smoothstep(.37,.82+.13*n,z);
    float cloud=exp(-d*d)*fade*stride;
    mass+=cloud*(.41+.49*n*n)*(.67+.78*packet);
-   core+=cloud*exp(-d*d*1.6)*(.47+cells*cells*1.06)*exp(-z*2.7);
+   core+=cloud*exp(-d*d*1.6)*(.58+cells*cells*1.34+burst*1.5)*exp(-z*2.7);
    mist+=exp(-.24*d*d)*fade*stride*.094*n;
    float tongue=smoothstep(0.,13.,r.z);
    vec2 side=r.xy+vec2(4.9,-1.9)*tongue+sway*(.38+tongue);
    float blaze=exp(-dot(side,side)/(1.15+5.6*tongue));
+   float shell=exp(-abs(d-1.21)*3.5)*exp(-z*3.8);
+   flames+=stride*shell*(burst+.19*flare)*smoothstep(.59,1.3,n);
    flames+=stride*blaze*smoothstep(.22,1.19,n+.42*packet)*flare*(1.-smoothstep(8.,19.,r.z))*smoothstep(0.,3.,r.z);
   }
   vec3 tint=mix(vec3(.91,.80,.985),vec3(1.,.52,.24),smoothstep(.5,.94,along));
   vec3 color=tint+.30*(1.-exp(-core));
-  float alpha=1.-exp(-fire*(mass*.51+core*1.03+mist*.55));
+  float alpha=1.-exp(-fire*(mass*.62+core*1.03+mist*.55));
   float hot=1.-exp(-flames*fire*2.4);
-  vec3 amber=mix(vec3(1.,.39,.085),vec3(1.,.995,.91),smoothstep(.14,.94,hot));
+  vec3 amber=mix(vec3(1.,.39,.085),vec3(1.,.995,.91),smoothstep(.31,.99,hot));
   color=mix(color,amber,hot/(hot+alpha*(1.-hot)+.001));
   gl_FragColor=vec4(color,alpha+hot*(1.-alpha));
  }`
@@ -965,7 +1023,7 @@ function attitude(time,pitch,center,ship){
  ship.position.copy(center)
  ship.position.x+=air*(.51*gust(time*1.08,6)+.07*gust(time*4.13,14))
  ship.position.y+=air*.44*gust(time*.97,5)
- ship.position.z+=.13*recoil+.09*buffeting*gust(time*2.31,4)
+ ship.position.z+=.23*recoil+.09*buffeting*gust(time*2.31,4)
 }
 
 function draw(now){
@@ -979,19 +1037,38 @@ attitude(t,Math.atan2(sample(20),sample(22)),center,objects[1])
 for(let j of [2,3]){let sign=j===2?1:-1;objects[j].position.set(-16,5*sign,126.7*0+u(29)*.55);objects[j].rotation.z=sign*u(28)}
 // A quick light-off, a decaying impulse and short fuel-rich bursts on throttle changes.
 const pulse=(start,width)=>Math.exp(-(((t-start)/width)**2))
-const spike=pulse(6.25,.16)
+const spike=pulse(6.22,.125)
 const thrust=sample(27)
-const power=thrust**.54
+const power=thrust**.41
 const flash=spike+pulse(6.68,.13)*.59+pulse(10.68,.16)*.65+pulse(12.17,.19)*.84+
  pulse(17.74,.115)+pulse(18.05,.12)*.64+pulse(20.32,.16)+pulse(20.61,.083)*.63+pulse(23.83,.12)*.69
 const flutter=.09*gust(t*11.1,31)+.052*gust(t*23,7)
 uniforms.flare.value=flash*(.92+gust(t*21,23)*.38)
-uniforms.fire.value=power*(1+flutter+.35*flash)
-const h=power*(58+14*spike)*(1+flutter+.07*gust(t*4.3,65))*(1-.32*T.MathUtils.smoothstep(t,15,21))
+uniforms.fire.value=power*(1+flutter+.52*flash)
+const h=power*(59+24*spike+7*flash)*(1+flutter+.07*gust(t*4.3,65))*(1-.32*T.MathUtils.smoothstep(t,15,21))
 flame.visible=h>.05;flame.scale.z=h;plumeUniforms.extent.value=h;flame.position.z=-25-h/2;flame.material.uniforms.clock.value=t
 const aspect=prepareFrame()
 cam.aspect=aspect;let target=center.clone(),fov=52
 if(!mode){cam.position.copy(v(0));target=cam.position.clone().add(v(4));fov=2*Math.atan(1/u(26))*180/Math.PI}
+// Open above the shore, then follow the pitch-up from below.
+if(!mode&&t<4.5){
+ cam.position.copy(center).add(vec(59-t*8,-114+5*t,85-t*9))
+ target.copy(center).add(vec(0,0,-1.8))
+ fov=23.8
+}
+// Move around the aft end before ignition so the plume has room to expand.
+if(!mode&&t>=4.5&&t<8){
+ const pull=T.MathUtils.smoothstep(t,5.35,7.55)
+ const aft=vec(0,0,-1).applyQuaternion(objects[1].quaternion)
+ cam.position.copy(center).add(vec(-28.-pull*23.,-52.-pull*39.,-14.-pull*7.))
+ target.copy(center).addScaledVector(aft,11.+pull*9.)
+ fov=36+pull*6
+}
+if(!mode&&t>=12.25&&t<15.75){
+ cam.position.copy(center).add(vec(-104,-123+8*(t-12.25),54))
+ target.copy(center).add(vec(0,0,-13))
+ fov=36
+}
 if(!mode&&t>=19.55&&t<22.6){
  cam.position.set(70.-(t-20.)*6.,-278.,145.)
  target.set(-6.,0.,121.+(center.z-144.)*.68)
@@ -1013,6 +1090,11 @@ target=cam.position.clone().add(vec(Math.cos(a)*Math.cos(p),Math.sin(a)*Math.cos
 // Increase usable depth precision when the camera is clear of the pad.
 const clearance=Math.min(cam.position.z-155,cam.position.distanceTo(center)-33)
 cam.near=Math.max(.12,Math.min(16,clearance*.55))
+if(!mode){
+ const impact=Math.max(0,t-6.12)
+ const tremor=(impact>0?Math.exp(-impact*3.7)*.0028:0)+.00021*power+.0006*pulse(23.83,.18)
+ target.addScaledVector(vec(gust(t*22,6),gust(t*17,12),gust(t*21,32)),tremor*target.distanceTo(cam.position))
+}
 cam.fov=Math.min(120,fov*Math.max(1,Math.min(1.55,1.25/aspect)));cam.updateProjectionMatrix();cam.lookAt(target);env.position.copy(cam.position)
 const axis=vec(0,0,1).applyQuaternion(objects[1].quaternion)
 uniforms.jetAxis.value.copy(axis)
@@ -1059,7 +1141,7 @@ if(probeFrame<0||Math.abs(i-probeFrame)>=(center.z>250?32*12:32*4)){
  uniforms.probe.value=reflection.texture
 }
 renderer.render(scene,cam)
-if(output)return {speed:Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216,altitude:center.z-25,pitch:objects[1].rotation.y}
+if(output)return {speed:i===0?248.4:Math.hypot(u(16)-motion[Math.max(0,i-32)+16],u(18)-motion[Math.max(0,i-32)+18])*216,altitude:center.z-25,pitch:objects[1].rotation.y}
 frames++
 if(now-budgetStart>1300){
  const fps=frames*1000/(now-budgetStart)

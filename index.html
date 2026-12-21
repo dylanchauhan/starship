@@ -275,9 +275,9 @@ async function open(mode){
  screen.classList.toggle('pristine',!mode)
  screen.classList.toggle('idle',!mode)
  screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode;msg.classList.toggle('loading',!mode);msg.style.setProperty('--pct','0%');msg.textContent=mode?'Loading…':'Loading 0%';try{
-if(mode){sim??=await (await import('./replay.js?v=4coast1')).init();if(id!==session)return;sim.start();msg.textContent='';return}
+if(mode){sim??=await (await import('./replay.js?v=4surge2')).init();if(id!==session)return;sim.start();msg.textContent='';return}
 if(!url){
- url='Flight15-IV.mp4'
+ url='Flight15-Coast.mp4'
  v.src=url
 }
 if(id!==session)return;msg.classList.remove('loading');msg.textContent='';v.currentTime=0;filmBar.hidden=false;refresh();tick();v.play().catch(()=>{if(id===session){wake();refresh()}})
