@@ -24,6 +24,7 @@ function hud(frame,{speed,altitude,pitch}){
   }
   label(name,x,960,15,.83);label(value,x,1003,40);label(unit,x,1025,15,.78)
  }
+ label('Contains modified Copernicus Sentinel data 2026 · USGS',233,1060,10,.68)
  dial(152,'SPEED',Math.round(speed),'KM/H',speed/400)
  dial(318,'ALTITUDE',Math.round(altitude),'M',altitude/1500)
  const load=1+.703*Math.min(1,Math.max(0,(t-13.85)/.3),Math.max(0,(24.15-t)/.3))
@@ -59,4 +60,4 @@ async function render(){
  }
  status.textContent='Complete'
 }
-render().catch(e=>{status.textContent=e.stack;console.error(e)})
+render().catch(e=>{status.textContent=e.stack;console.error(e);if(e instanceof TypeError)setTimeout(()=>location.reload(),1500)})

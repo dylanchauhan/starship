@@ -33,12 +33,12 @@ git archive origin/gh-pages | tar -x -C player
 python3 -m http.server 8000 --bind 127.0.0.1 --directory player
 ```
 
-The 33-second film uses the same scene and Film camera at 3840 × 2160, 60 fps. Flight data is simulated.
+The 33-second film uses the same scene and Film camera at 3840 × 2160, 60 fps. Flight data is simulated. [Terrain sources](https://dylanchauhan.github.io/starship/imagery.txt) include USGS aerial imagery and modified Copernicus Sentinel data 2026.
 
 To render on Apple silicon with FFmpeg installed, stop the web server and run the commands below. Open [the renderer](http://127.0.0.1:49165/produce) and keep the tab open until it says **Complete**.
 
 ```sh
-mv -n player/Flight15-Coast.mp4 player/original.mp4
+mv -n player/Flight15-Starbase.mp4 player/original.mp4
 python3 render/encode.py
 ```
 
