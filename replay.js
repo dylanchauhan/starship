@@ -436,11 +436,13 @@ function sampleSky(image){
  c.drawImage(image,0,0,96,24)
  const pixels=c.getImageData(0,0,96,24).data
  const axes=Array.from({length:6},()=>vec())
- const sun=vec()
+ const sun=vec(),zenith=vec()
  for(let y=0;y<24;y++)for(let x=0;x<96;x++){
   const a=(.5-(x+.5)/96)*Math.PI*2,b=(23.5-y)*Math.PI/48
   const d=polar(a,Math.sin(b),Math.cos(b))
   const i=4*(y*96+x)
+  // Average the ring just outside the pinched part of the panorama.
+  if(y===20)zenith.addScaledVector(vec(pixels[i],pixels[i+1],pixels[i+2]),1/(96*255))
   const rgb=vec(...Array.from(pixels.subarray(i,i+3),v=>(v/255)**2.2))
   const area=Math.sin(b)*Math.PI/2304
   for(let j=0;j<6;j++)axes[j].addScaledVector(rgb,area*Math.max(0,d.getComponent(j%3)*(j<3?1:-1)))
@@ -448,7 +450,7 @@ function sampleSky(image){
  }
  const scale=.52/Math.max(.05,axes[2].y)
  for(const face of axes)face.multiplyScalar(scale)
- return {axes,sun:sun.normalize()}
+ return {axes,sun:sun.normalize(),zenith}
 }
 const daylight=sampleSky(sky.image)
 // Ink masks wrap with the cylinder. Red stores the X and green the serial.
@@ -488,6 +490,7 @@ uniform sampler2D yardMap;
 uniform float yardFade;
 
 uniform sampler2D inkMap;
+const vec3 zenith=vec3(${daylight.zenith.toArray().join(',')});
 uniform vec3 skyBasis[6],bright;
 vec3 diffuseSky(vec3 normalDir){
  vec3 w=normalDir*normalDir;
@@ -518,7 +521,7 @@ vec3 skyColor(vec3 d,float rough){
  // Explicit mip avoids a blurred stripe where longitude wraps from 1 to 0.
  vec3 c=textureLod(dome,uv,rough).rgb;
  // Longitude is undefined directly overhead. Fade to one shared pole color.
- c=mix(textureLod(dome,vec2(.5,0.),5.).rgb,c,smoothstep(0.,.15,uv.y));
+ c=mix(zenith,c,smoothstep(.09,.22,uv.y));
  return mix(haze,clamp((c-.56)*1.42+.56,.08,1.),smoothstep(0.,.18,d.z));
 }
 float visibility(vec3 point){
