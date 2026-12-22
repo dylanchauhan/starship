@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><link rel="license" href="imagery.txt"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Starship Flight 15</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23060b10'/%3E%3Cpath fill='white' d='M16 2Q11 7 12 19L8 27L13 25H19L24 27L20 19Q21 7 16 2'/%3E%3C/svg%3E">
 <meta name="description" content="Watch Ship 42 return in 4K or ride the catch arm in a 33-second interactive reconstruction of Starship Flight 15.">
 <meta property="og:title" content="Starship Flight 15"><meta property="og:image" content="https://dylanchauhan.github.io/starship/nose.jpg"><meta property="og:description" content="33 seconds. Four cameras. Watch in 4K or take control of the catch.">
 <style>
@@ -242,7 +243,13 @@ for(const speed of [.5,.75,1,1.25,1.5,2]){
 }
 $('#more').onclick=()=>{menu(rates.hidden);wake()}
 screen.addEventListener('pointerdown',e=>{if(!e.target.closest('#rates,#more'))menu(false)})
-function close(){transfer?.abort();if(document.fullscreenElement===screen)document.exitFullscreen();filmBar.hidden=true;menu(false);wake();session++;v.pause();sim?.stop();screen.hidden=true}
+function close(){
+ transfer?.abort()
+ if(document.fullscreenElement===screen)document.exitFullscreen()
+ filmBar.hidden=true;menu(false);wake();session++;v.pause();sim?.stop();screen.hidden=true
+ $('main').inert=false
+ $(v.hidden?'#start':'#watch').focus({preventScroll:true})
+}
 const guide=$('#guide')
 $('#dismiss').append($('#closeBtn svg').cloneNode(true))
 $('#controls').onclick=()=>{
@@ -329,9 +336,12 @@ async function open(mode){
  const {signal}=transfer
  clearTimeout(timer)
  revealTap=false
+ screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode
+ $('main').inert=true
+ screen.tabIndex=-1
+ screen.focus({preventScroll:true})
  screen.classList.toggle('pristine',!mode)
  screen.classList.toggle('idle',!mode)
- screen.hidden=false;v.hidden=mode;c.hidden=bar.hidden=view.hidden=!mode
  msg.classList.add('loading')
  let previous=-1
  function show(n){
