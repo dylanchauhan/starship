@@ -515,7 +515,10 @@ float cloudLight(vec2 pos){
 }
 vec3 skyColor(vec3 d,float rough){
  vec2 uv=vec2(.5-atan(d.y,d.x)*.159155+clock*.00039,acos(clamp(d.z,0.,1.))*.63662);
- vec3 c=texture2D(dome,uv,rough).rgb;
+ // Explicit mip avoids a blurred stripe where longitude wraps from 1 to 0.
+ vec3 c=textureLod(dome,uv,rough).rgb;
+ // Longitude is undefined directly overhead. Fade to one shared pole color.
+ c=mix(textureLod(dome,vec2(.5,0.),5.).rgb,c,smoothstep(0.,.15,uv.y));
  return mix(haze,clamp((c-.56)*1.42+.56,.08,1.),smoothstep(0.,.18,d.z));
 }
 float visibility(vec3 point){
@@ -990,7 +993,7 @@ const wisps=[-1,1].map(sign=>{
 let running=false,playing=true,t=0,prev=0,mode=1,az=-1.9,el=.2,dist=81,zoom=1,id
 const buttons=[...document.querySelectorAll('#view button')]
 function camera(i){
- if(i!==mode){locked=false;clearNotice();hover=null}
+ locked=false;clearNotice();hover=null
  mode=i;az=i===1?-1.9:0;el=i===1?.2:0;zoom=1;dist=81;buttons.forEach((b,j)=>b.classList.toggle('active',j===i))}
 buttons.forEach((b,i)=>{
  b.title=b.textContent+' ('+(i+1)+')'
@@ -1247,7 +1250,8 @@ frames++
 if(now-budgetStart>1300){
  const fps=frames*1000/(now-budgetStart)
  let cap=ceiling()
- if(budgetStart&&now-budgetStart<1700){
+ // Slow renderers can overshoot the sampling window by a whole frame.
+ if(budgetStart&&!document.hidden){
   fastWindows=fps>58?fastWindows+1:0
   const next=Math.min(cap,Math.max(.7,quality*(fps<45?.84:fastWindows>=4?1.07:1)))
   if(next!==quality)fastWindows=0
