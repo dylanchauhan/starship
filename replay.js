@@ -1169,13 +1169,11 @@ if(mode===2){
  // The tip is 52 m above the skirt and the vehicle pivot is 25 m above it.
  const ship=objects[1],q=ship.quaternion
  cam.position.copy(ship.position).add(vec(0,0,28.68).applyQuaternion(q))
- cam.up.applyQuaternion(q)
- // Start looking down the coast and turn toward the tower during the flip.
+ // Follow the nose through the flip, but keep neutral gaze on the horizon.
  const approach=T.MathUtils.smoothstep(t,5.8,13.6)
  const heading=az+.24+(Math.PI-.24)*approach
- const tilt=T.MathUtils.clamp(el-.55-.24*approach+.26*T.MathUtils.smoothstep(t,20.4,24.1),-1.564,1.564)
- const gaze=vec(Math.cos(heading)*Math.cos(tilt),Math.sin(heading)*Math.cos(tilt),Math.sin(tilt))
- target.copy(cam.position).add(gaze.applyQuaternion(q))
+ const gaze=vec(Math.cos(heading)*Math.cos(el),Math.sin(heading)*Math.cos(el),Math.sin(el))
+ target.copy(cam.position).add(gaze)
  fov=91*zoom
 }
 if(mode===3){cam.position.copy(vec(10,-1.55,128.66).applyQuaternion(objects[3].quaternion).add(objects[3].position))

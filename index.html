@@ -346,7 +346,7 @@ async function open(mode){
   await paint()
   if(mode&&!sim){
    if(!initializing){
-    const [module,files]=await Promise.all([import('./replay.js?v=4nose1'),download(sceneFiles,signal,x=>show(93*x))])
+    const [module,files]=await Promise.all([import('./replay.js?v=4nose2'),download(sceneFiles,signal,x=>show(93*x))])
     signal.throwIfAborted()
     show(94)
     await paint()
